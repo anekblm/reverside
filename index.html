@@ -147,6 +147,21 @@
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.25rem;">
 
               <div style="background:white;border:0.5px solid #e0e0e0;border-radius:6px;padding:1rem;">
+                <div style="font-size:13px;font-weight:500;color:#333;margin-bottom:0.4rem;">ARR — Annual Recurring Revenue</div>
+                <div style="font-size:12px;color:#666;line-height:1.6;">
+                  Recurring subscription revenue expressed as an annual run rate. A subscription worth 1,000 per month represents 12,000 in ARR.
+                </div>
+              </div>
+
+              <div style="background:white;border:0.5px solid #e0e0e0;border-radius:6px;padding:1rem;">
+                <div style="font-size:13px;font-weight:500;color:#333;margin-bottom:0.4rem;">CARR — Contracted Annual Recurring Revenue</div>
+                <div style="font-size:12px;color:#666;line-height:1.6;">
+                  In this model, the annualized recurring value of active customer contracts. Opening CARR is the value at the start of a period; Closing CARR is the value at its end. New CARR is the annualized value added by new customers during the period.<br>
+                  <span style="color:#999;font-size:11px;">A contract worth 12,000 per year adds 12,000 in CARR and earns 1,000 in revenue per full month.</span>
+                </div>
+              </div>
+
+              <div style="background:white;border:0.5px solid #e0e0e0;border-radius:6px;padding:1rem;">
                 <div style="font-size:13px;font-weight:500;color:#333;margin-bottom:0.4rem;">ACV — Annual Contract Value</div>
                 <div style="font-size:12px;color:#666;line-height:1.6;">
                   The total revenue one customer pays per year. Calculated as total annual revenue divided by number of customers.<br>
@@ -511,6 +526,10 @@
             <span>1. ARR and contribution forecast (not a full P&amp;L)</span>
             <button onclick="resetPL()" style="flex:none;padding:0.3rem 0.75rem;font-size:11px;font-weight:500;color:#555;background:white;border:0.5px solid #ddd;border-radius:6px;cursor:pointer;">Reset churn, expansion &amp; timing</button>
           </div>
+          <p id="plCarrDefinition" style="font-size:12px;color:#666;line-height:1.6;margin:0 0 0.75rem;">
+            <strong>CARR = Contracted Annual Recurring Revenue</strong> — the annualized recurring value of active customer contracts.
+            A contract worth 12,000 per year represents 12,000 in CARR and earns 1,000 in revenue per full month.
+          </p>
           <div style="font-size:12px;color:#666;margin-bottom:1.25rem;">
             Adjust churn and expansion to model your growth scenario. Churn uses the selected period and expansion follows the same timing. New customer phasing applies to revenue in the acquisition month. This forecast shows gross profit less sales &amp; marketing, and excludes other operating costs, financing cash flows, and working capital. It is not a cash-runway forecast.
             <div style="margin-top:0.5rem;font-size:11px;color:#666;line-height:1.6;">

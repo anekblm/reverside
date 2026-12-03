@@ -8,6 +8,13 @@ period-based inputs remain available to callers of the forecast engine.
 
 ## Contract, stock and flow terminology
 
+- **ARR — Annual Recurring Revenue:** recurring subscription revenue expressed
+  as an annual run rate.
+- **CARR — Contracted Annual Recurring Revenue:** in this model, the annualized
+  recurring value of active customer contracts. Opening and Closing CARR are
+  period-boundary stocks; New CARR is the annualized acquisition flow. A contract
+  worth 12,000 per year adds 12,000 in CARR and earns 1,000 per full month before
+  any modeled changes. It does not denote a separate signed-but-not-active backlog.
 - **New ARR (first invoiced):** annualized recurring subscription value first
   invoiced this month. There is no earlier signed-but-not-active booking bucket.
 - **Signed MRR:** New ARR / 12. The acquisition phasing rule determines
