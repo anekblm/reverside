@@ -1,0 +1,38 @@
+# ReverSide Workspace V2
+
+This layout experiment starts from the published baseline commit
+`f452f243eddc4e712d146987c48e63946fa53172`.
+
+- Source branch: `feat/plan-sidebar-v2`.
+- Original site: https://anekblm.github.io/reverside/
+- Separate V2 site: https://anekblm.github.io/reverside/workspace-v2/
+- Restore point: `backup/plan-before-sidebar-2026-12-07`.
+
+Do not replace the original root application when publishing this experiment.
+Publish this branch's tree under `workspace-v2/` on the Pages branch. Existing
+root files must retain their original blob hashes. Future V2 updates follow
+the same rule until an explicit decision to adopt the layout is made.
+
+The user-facing flow is Business setup → Plan workspace. The former Step 2
+is removed from navigation. Animal classification, characteristics, glossary,
+benchmarks and GTM guidance move into independently expandable sidebar groups.
+Legacy illustration fields remain hidden to support the original initialization
+and classification helpers; they are not a second user-facing planning step.
+
+The sidebar contains business/targets, retention, new customer pricing and
+signing, CAC strategy, budget allocations, cash assumptions and reference
+information. It scrolls independently of the results. Collapsing it releases
+its width to the forecast without recreating the model or losing open periods.
+On small screens it becomes a dismissible drawer. Escape also closes it.
+
+The main area contains live summary values, the existing forecast matrix,
+read-only annual allocation outputs, cash results and conversion funnel.
+Annual allocation inputs use the original handlers and now render in the
+sidebar; the annual result table has no editable inputs.
+
+This change does not edit the cohort, LTV/CAC, profile or cash engines.
+The baseline financial tests remain in place. Added UI tests check that
+sidebar toggles preserve the forecast and that sidebar budget edits feed the
+same annual amounts. Browser verification covers direct navigation, panel
+visibility, grouped edits, retained information, mobile layout and original
+numerical scenarios. Existing financial-model limitations still apply.

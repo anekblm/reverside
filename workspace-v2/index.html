@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ReverSide · Workspace V2</title>
+  <link rel="stylesheet" href="./src/ui/main.css">
+
+<link rel="stylesheet" href="./src/ui/workspace.css"></head>
+<body>
+
+
+<div class="container">
+  <div class="header">
+    <div class="header-top">
+      <div>
+        <div class="header-title">ReverSide <span class="version-tag">Workspace V2</span></div>
+        <div class="header-subtitle">Business Model Validator</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:1.5rem;">
+        <div class="header-animal">
+          <div class="animal-name"><span id="headerAnimal">-</span> <span id="headerAnimalEmoji">-</span></div>
+          <div class="header-subtitle">Your selected product &amp; animal</div>
+        </div>
+      </div>
+    </div>
+    <div class="step-indicator">
+      <div class="step-badge"><div class="step-circle active" id="badge1">●</div><span>Business setup</span></div>
+      <div class="step-badge"><div class="step-circle inactive" id="badge3">○</div><span>Plan workspace</span></div>
+    </div>
+  </div>
+
+  <div class="content">
+    <!-- STEP 1 -->
+    <div class="step active" id="step1">
+      <h2>Tell Us About Your Business</h2>
+      <div class="form-group">
+        <label class="form-label">1. SELECT CURRENCY</label>
+        <div class="currency-group">
+          <label class="radio-label"><input type="radio" name="currency" value="EUR" checked onchange="updateCurrency()"> EUR €</label>
+          <label class="radio-label"><input type="radio" name="currency" value="USD" onchange="updateCurrency()"> USD $</label>
+          <label class="radio-label"><input type="radio" name="currency" value="SEK" onchange="updateCurrency()"> SEK kr</label>
+        </div>
+        <div class="form-helper">💡 All values will be shown in selected currency</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">COMPANY STAGE</label>
+        <div class="currency-group" style="flex-wrap:wrap;">
+          <label class="radio-label"><input type="radio" name="companyStage" value="pre" onchange="onStageChange()"> Pre-revenue / pilots</label>
+          <label class="radio-label"><input type="radio" name="companyStage" value="early" checked onchange="onStageChange()"> Early revenue</label>
+          <label class="radio-label"><input type="radio" name="companyStage" value="scale" onchange="onStageChange()"> Scaling</label>
+        </div>
+        <div class="form-helper">Stage defines whether inputs are observed data or forward-looking assumptions. VC-focused scenario planning.</div>
+      </div>
+      <div class="form-group" id="expectedACVGroup" style="display:none;">
+        <label class="form-label" for="expectedACV">EXPECTED ANNUAL CONTRACT VALUE (assumption)</label>
+        <input type="number" min="1" step="1" id="expectedACV" class="form-input" value="10000">
+        <div class="form-helper">For pre-revenue startups, enter the assumed annual revenue per customer. No historical ACV or retention data exists yet.</div>
+      </div>
+      <div id="stageInputNote" class="form-helper" style="display:none;margin-bottom:1rem;">Current customers and revenue are set to zero in pre-revenue mode.</div>
+      <div class="form-group">
+        <label class="form-label">2. PRODUCT/SERVICE NAME</label>
+        <input type="text" id="productName" class="form-input" placeholder="e.g., Analytics Dashboard Pro">
+        <div class="form-helper">What are you selling?</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">3. CURRENT NUMBER OF CUSTOMERS</label>
+        <input type="number" id="customers" class="form-input" value="50">
+        <div class="form-helper">How many active customers do you have right now?</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">4. CURRENT TOTAL ANNUAL REVENUE (Recurring)</label>
+        <div style="display:flex;align-items:center;gap:0.75rem;">
+          <input type="number" id="revenue" class="form-input" value="500000" style="flex:1;">
+          <span style="font-size:14px;font-weight:500;min-width:50px;" id="currencySymbol">EUR</span>
+        </div>
+        <div class="form-helper">Annual recurring revenue or total revenue in last 12 months</div>
+      </div>
+      <div id="step1Error" role="alert" style="display:none;color:#A32D2D;font-size:12px;margin-top:1rem;"></div>
+      <div class="button-group">
+        <button class="primary" onclick="goToStep2()">Open plan workspace</button>
+      </div>
+    </div>
+
+    <!-- STEP 2 -->
+    <div class="step" id="step2" hidden="" aria-hidden="true">
+      <h2>Verify &amp; Adjust Targets</h2>
+
+      <!-- ANIMAL CLASSIFICATION EXPLANATION -->
+      <!-- GLOSSARY -->
+      <h3>Verify &amp; Adjust</h3>
+
+      <div class="slider-group">
+        <div class="slider-header">
+          <label class="slider-header-label">1. CURRENT CHURN RATE (Annual %)</label>
+          <span class="slider-value" id="churnDisplay">-</span>
+        </div>
+        <div class="slider-container">
+          <span style="font-size:12px;color:#666;min-width:110px;">Benchmark: <span id="benchChurnNum">-</span></span>
+          <input type="range" id="churnSlider" min="1" max="50" value="40" step="0.5" oninput="updateMetrics()" onchange="updateMetrics()">
+        </div>
+        <div class="form-helper">ⓘ What % of customers leave per year?</div>
+      </div>
+
+      <div class="slider-group">
+        <div class="slider-header">
+          <label class="slider-header-label">2. CURRENT GROSS MARGIN (%)</label>
+          <span class="slider-value" id="cogsDisplay">-</span>
+        </div>
+        <div class="slider-container">
+          <span style="font-size:12px;color:#666;min-width:110px;">Gross Margin:</span>
+          <input type="range" id="cogsSlider" min="5" max="95" value="80" step="1" oninput="updateMetrics()" onchange="updateMetrics()">
+        </div>
+        <div class="form-helper">ⓘ SaaS benchmark is ~80% gross margin.</div>
+      </div>
+
+      <div class="form-group">
+        <div class="slider-header">
+          <label class="slider-header-label">3. TARGET REVENUE LEVEL</label>
+          <span class="slider-value" id="targetDisplay">-</span>
+        </div>
+        <div style="display:flex;gap:0.75rem;align-items:center;">
+          <input type="number" id="targetRevenue" class="form-input" value="100000" oninput="updateMetrics()" onchange="updateMetrics()" style="flex:1;">
+          <span style="font-size:14px;font-weight:500;min-width:50px;" id="targetCurrency">EUR</span>
+        </div>
+        <div class="form-helper">Common targets: €100K, €500K, €1M, €10M</div>
+      </div>
+
+      <div class="form-group">
+        <div class="slider-header">
+          <label class="slider-header-label">4. TARGET TIMEFRAME</label>
+          <span class="slider-value" id="timeframeDisplay">12 months</span>
+        </div>
+        <div class="timeframe-group">
+          <label class="radio-label"><input type="radio" name="timeframe" value="6" onchange="updateMetrics()"> 6 months</label>
+          <label class="radio-label"><input type="radio" name="timeframe" value="12" checked onchange="updateMetrics()"> 12 months</label>
+          <label class="radio-label"><input type="radio" name="timeframe" value="24" onchange="updateMetrics()"> 24 months</label>
+          <label class="radio-label"><input type="radio" name="timeframe" value="36" onchange="updateMetrics()"> 36 months</label>
+          <label class="radio-label"><input type="radio" name="timeframe" value="48" onchange="updateMetrics()"> 48 months</label>
+          <label class="radio-label"><input type="radio" name="timeframe" value="60" onchange="updateMetrics()"> 60 months</label>
+        </div>
+        <div class="form-helper">ⓘ How long do you plan to reach your target? The forecast is calculated month by month.</div>
+      </div>
+
+      <div class="slider-group">
+        <div class="slider-header">
+          <label class="slider-header-label">5. SHARE OF REVENUE GROWTH FROM NEW CUSTOMERS (%)</label>
+          <span class="slider-value" id="newCustomersPercentDisplay">0%</span>
+        </div>
+        <div class="slider-container">
+          <span style="font-size:12px;color:#666;min-width:110px;">Mix:</span>
+          <input type="range" id="newCustomersPercentSlider" min="0" max="100" value="0" step="5" oninput="updateMetrics()" onchange="updateMetrics()">
+        </div>
+        <div class="form-helper">ⓘ 0% = growth from existing only | 100% = growth from new customers only</div>
+      </div>
+
+      <div class="collapsible" style="display:none;">
+        <div class="collapsible-header" onclick="toggleCollapsible(this)">
+          <div class="collapsible-header-text">📊 Revenue Growth Distribution — Sanity Check <span style="font-size:10px;font-weight:400;color:#999;">· Step 2 assumptions only. Step 3 models actual year-by-year dynamics.</span></div>
+          <div class="collapsible-arrow" style="transform:rotate(180deg);">▼</div>
+        </div>
+        <div class="collapsible-content open">
+          <div class="collapsible-inner" style="padding:1.5rem;">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.5rem;margin-bottom:1.5rem;">
+              <div>
+                <div style="background:white;border:0.5px solid #e0e0e0;border-radius:6px;padding:1rem;margin-bottom:1rem;">
+                  <div style="font-size:11px;color:#666;margin-bottom:0.75rem;font-weight:500;text-transform:uppercase;letter-spacing:0.03em;">Existing Customers</div>
+                  <div style="font-size:11px;color:#999;margin-bottom:0.25rem;">Share of target revenue</div>
+                  <div style="font-size:16px;font-weight:500;color:#555;margin-bottom:1rem;" id="nrrPercentDisplay">-</div>
+                  <div style="font-size:11px;color:#999;margin-bottom:0.25rem;">Annual NRR</div>
+                  <div style="font-size:20px;font-weight:600;color:#378ADD;margin-bottom:1rem;" id="nrrValue">-</div>
+                  <div style="font-size:11px;color:#999;margin-bottom:0.25rem;">Revenue amount</div>
+                  <div style="font-size:14px;font-weight:500;color:#555;" id="nrrAmount">-</div>
+                </div>
+                <div class="benchmark-box">
+                  <div style="font-size:11px;font-weight:500;margin-bottom:0.5rem;color:#333;">Benchmark for <span id="animalBenchNRR">-</span></div>
+                  <div style="font-size:10px;line-height:1.5;color:#666;" id="benchmarkNRR">-</div>
+                </div>
+              </div>
+              <div>
+                <div style="background:white;border:0.5px solid #e0e0e0;border-radius:6px;padding:1rem;margin-bottom:1rem;">
+                  <div style="font-size:11px;color:#666;margin-bottom:0.75rem;font-weight:500;text-transform:uppercase;letter-spacing:0.03em;">New Customers</div>
+                  <div style="font-size:11px;color:#999;margin-bottom:0.25rem;">Share of target revenue</div>
+                  <div style="font-size:16px;font-weight:500;color:#555;margin-bottom:1rem;" id="newCustomersPercentDisplay2">-</div>
+                  <div style="font-size:11px;color:#999;margin-bottom:0.25rem;">New customers / year</div>
+                  <div style="font-size:20px;font-weight:600;color:#3B6D11;margin-bottom:1rem;" id="newCustomersPerYearValue">0</div>
+                  <div style="font-size:11px;color:#999;margin-bottom:0.25rem;">Revenue amount</div>
+                  <div style="font-size:14px;font-weight:500;color:#555;" id="newCustomersAmount">-</div>
+                </div>
+                <div class="benchmark-box">
+                  <div style="font-size:11px;font-weight:500;margin-bottom:0.5rem;color:#333;">Benchmark for <span id="animalBenchNew">-</span></div>
+                  <div style="font-size:10px;line-height:1.5;color:#666;" id="benchmarkNewCustomers">-</div>
+                </div>
+              </div>
+            </div>
+            <!-- Expansion needed box — full width, below the two panels -->
+            <div style="background:white;border:0.5px solid #e0e0e0;border-radius:6px;padding:1rem;margin-bottom:1.5rem;">
+              <div style="font-size:11px;color:#666;font-weight:500;text-transform:uppercase;letter-spacing:0.03em;margin-bottom:0.75rem;">Expansion Needed on Retained Customers</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:1rem;">
+                <div>
+                  <div style="font-size:11px;color:#999;margin-bottom:0.25rem;">Gross retention (GRR)</div>
+                  <div style="font-size:18px;font-weight:600;color:#555;" id="expansionGRR">—</div>
+                  <div style="font-size:10px;color:#bbb;">= 1 − churn rate</div>
+                </div>
+                <div>
+                  <div style="font-size:11px;color:#999;margin-bottom:0.25rem;">Implied expansion rate</div>
+                  <div style="font-size:18px;font-weight:600;" id="expansionRate">—</div>
+                  <div style="font-size:10px;color:#bbb;">= NRR ÷ GRR − 1</div>
+                </div>
+                <div>
+                  <div style="font-size:11px;color:#999;margin-bottom:0.25rem;">Expansion revenue</div>
+                  <div style="font-size:18px;font-weight:600;color:#555;" id="expansionAmount">—</div>
+                  <div style="font-size:10px;color:#bbb;">retained customers × ACV increase</div>
+                </div>
+                <div>
+                  <div style="font-size:11px;color:#999;margin-bottom:0.25rem;">vs benchmark</div>
+                  <div style="font-size:12px;font-weight:500;line-height:1.5;" id="expansionBenchmark">—</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="benchmark-box">
+              <div style="font-size:11px;line-height:1.8;color:#666;">
+                <strong style="color:#333;">IS THIS REALISTIC?</strong><br>
+                <span id="hybridRealism">Assessment will appear here once you enter your data.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📈 Updated Metrics</div>
+          <div style="font-size:11px;color:#999;margin-bottom:0.75rem;">Illustrative — shows directional impact of your Step 2 selections. Verified and refined in Step 3.</div>
+
+        <!-- Column headers -->
+        <div style="display:grid;grid-template-columns:80px 1fr 1fr 1fr;gap:8px;margin-bottom:6px;padding:0 2px;">
+          <div></div>
+          <div style="font-size:10px;font-weight:500;color:#888;text-align:center;text-transform:uppercase;letter-spacing:0.04em;">Current</div>
+          <div style="font-size:10px;font-weight:500;color:#888;text-align:center;text-transform:uppercase;letter-spacing:0.04em;">Change</div>
+          <div style="font-size:10px;font-weight:500;color:#185FA5;text-align:center;text-transform:uppercase;letter-spacing:0.04em;">Target State</div>
+        </div>
+
+        <!-- ACV row -->
+        <div style="display:grid;grid-template-columns:80px 1fr 1fr 1fr;gap:8px;margin-bottom:6px;align-items:center;">
+          <div style="font-size:11px;color:#666;font-weight:500;">ACV</div>
+          <div style="background:#fafafa;border:0.5px solid #e0e0e0;border-radius:6px;padding:0.6rem;text-align:center;">
+            <div style="font-size:12px;font-weight:500;color:#555;" id="metricsCurrentACV">-</div>
+          </div>
+          <div style="background:white;border:0.5px solid #e0e0e0;border-radius:6px;padding:0.6rem;text-align:center;">
+            <div style="font-size:12px;font-weight:500;color:#555;" id="metricsACVChange">-</div>
+          </div>
+          <div style="background:#E6F1FB;border:0.5px solid #b5d4f4;border-radius:6px;padding:0.6rem;text-align:center;">
+            <div style="font-size:12px;font-weight:500;color:#185FA5;" id="metricsNewACV">-</div>
+          </div>
+        </div>
+
+        <!-- LTV row -->
+        <div style="display:grid;grid-template-columns:80px 1fr 1fr 1fr;gap:8px;margin-bottom:6px;align-items:center;">
+          <div style="font-size:11px;color:#666;font-weight:500;">LTV</div>
+          <div style="background:#fafafa;border:0.5px solid #e0e0e0;border-radius:6px;padding:0.6rem;text-align:center;">
+            <div style="font-size:12px;font-weight:500;color:#555;" id="metricsCurrentLTV">-</div>
+          </div>
+          <div style="background:white;border:0.5px solid #e0e0e0;border-radius:6px;padding:0.6rem;text-align:center;">
+            <div style="font-size:12px;font-weight:500;color:#555;" id="metricsLTVChange">-</div>
+          </div>
+          <div style="background:#E6F1FB;border:0.5px solid #b5d4f4;border-radius:6px;padding:0.6rem;text-align:center;">
+            <div style="font-size:12px;font-weight:500;color:#185FA5;" id="metricsNewLTV">-</div>
+          </div>
+        </div>
+
+        <!-- Max CAC row -->
+        <div style="display:grid;grid-template-columns:80px 1fr 1fr 1fr;gap:8px;margin-bottom:6px;align-items:center;">
+          <div>
+            <div style="font-size:11px;color:#666;font-weight:500;">Max CAC</div>
+            <div style="font-size:9px;color:#999;" id="cacRatioLabel">% of LTV</div>
+          </div>
+          <div style="background:#fafafa;border:0.5px solid #e0e0e0;border-radius:6px;padding:0.6rem;text-align:center;">
+            <div style="font-size:12px;font-weight:500;color:#555;" id="metricsCurrentCAC">-</div>
+          </div>
+          <div style="background:white;border:0.5px solid #e0e0e0;border-radius:6px;padding:0.6rem;text-align:center;">
+            <div style="font-size:12px;font-weight:500;color:#555;" id="metricsCACChange">-</div>
+          </div>
+          <div style="background:#E6F1FB;border:0.5px solid #b5d4f4;border-radius:6px;padding:0.6rem;text-align:center;">
+            <div style="font-size:12px;font-weight:500;color:#185FA5;" id="metricsNewCAC">-</div>
+          </div>
+        </div>
+
+        <!-- Recommended CAC row -->
+        <div style="display:grid;grid-template-columns:80px 1fr 1fr 1fr;gap:8px;margin-bottom:6px;align-items:center;">
+          <div>
+            <div style="font-size:11px;color:#666;font-weight:500;">Rec. CAC</div>
+            <div style="font-size:9px;color:#999;" id="cacPaybackLabel">payback benchmark</div>
+          </div>
+          <div style="background:#fafafa;border:0.5px solid #e0e0e0;border-radius:6px;padding:0.6rem;text-align:center;">
+            <div style="font-size:12px;font-weight:500;color:#555;" id="metricsCurrentRecCAC">-</div>
+          </div>
+          <div style="background:white;border:0.5px solid #e0e0e0;border-radius:6px;padding:0.6rem;text-align:center;">
+            <div style="font-size:12px;font-weight:500;color:#555;" id="metricsRecCACChange">-</div>
+          </div>
+          <div style="background:#E6F1FB;border:0.5px solid #b5d4f4;border-radius:6px;padding:0.6rem;text-align:center;">
+            <div style="font-size:12px;font-weight:500;color:#185FA5;" id="metricsNewRecCAC">-</div>
+          </div>
+        </div>
+
+        <!-- Divider -->
+        <div style="border-top:0.5px solid #e0e0e0;margin:8px 0;"></div>
+
+        <!-- Customers row -->
+        <div style="display:grid;grid-template-columns:80px 1fr 1fr 1fr;gap:8px;align-items:center;">
+          <div style="font-size:11px;color:#666;font-weight:500;">Customers</div>
+          <div style="background:#fafafa;border:0.5px solid #e0e0e0;border-radius:6px;padding:0.6rem;text-align:center;">
+            <div style="font-size:12px;font-weight:500;color:#555;" id="metricsCurrentCustomers">-</div>
+          </div>
+          <div style="background:white;border:0.5px solid #e0e0e0;border-radius:6px;padding:0.6rem;text-align:center;">
+            <div style="font-size:12px;font-weight:500;color:#555;" id="metricsNewCustomersNeeded">-</div>
+            <div style="font-size:9px;color:#bbb;margin-top:2px;">new customers needed</div>
+          </div>
+          <div style="background:#E6F1FB;border:0.5px solid #b5d4f4;border-radius:6px;padding:0.6rem;text-align:center;">
+            <div style="font-size:12px;font-weight:500;color:#185FA5;" id="metricsCustomersTarget">-</div>
+            <div style="font-size:9px;color:#888;margin-top:2px;">total at target</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="cacEconomicsWarning" style="display:none;"></div>
+
+      <div class="button-group">
+        </div>
+    </div>
+
+    <!-- STEP 3 -->
+    <div class="step" id="step3">
+      <div class="workspace-shell" id="planWorkspaceShell">
+<aside id="planWorkspaceSidebar" class="workspace-sidebar" aria-label="Plan assumptions">
+<div class="sidebar-heading"><div><small>MODEL YOUR BUSINESS</small><h2>Assumptions</h2></div><button type="button" class="icon-button" onclick="toggleWorkspaceSidebar()" aria-label="Collapse assumptions panel">◧</button></div>
+<p class="sidebar-intro">Edit the inputs. See the plan respond.</p>
+<details class="workspace-group" id="group-business" open><summary><span>Business &amp; targets</span><small>Starting point, ambition and horizon</small></summary><div class="workspace-group-body"><div id="preRevenueNotice" class="alert alert-warning" style="display:none;">
+        <strong>Pre-revenue scenario:</strong> ACV is your assumption, not an observed metric. Churn, LTV, CAC and GTM benchmarks below are planning estimates — not measured performance. All growth must come from acquiring new customers.
+      </div>
+      <section class="card" aria-labelledby="planInputsHeading">
+        <div class="card-title" id="planInputsHeading">Plan assumptions</div>
+        <div class="pl-inputs-grid">
+          <label>Start ARR <input id="planStartARR" type="number" min="0" step="any" class="form-input" onchange="onPlanInputsChange()"></label>
+          <label>Target ARR <input id="planTargetARR" type="number" min="1" step="any" class="form-input" onchange="onPlanInputsChange()"></label>
+          <label>Opening customers <input id="planOpeningCustomers" type="number" min="0" step="1" class="form-input" onchange="onPlanInputsChange()"></label>
+          <label>Time period
+            <select id="planTimePeriod" class="form-input" onchange="onPlanInputsChange()">
+              <option value="6">6 months</option>
+              <option value="12">1 year</option>
+              <option value="24">2 years</option>
+              <option value="36">3 years</option>
+              <option value="48">4 years</option>
+              <option value="60">5 years</option>
+            </select>
+          </label>
+          <label>Gross margin (%) <input id="planGrossMargin" type="number" min="5" max="95" step="1" class="form-input" onchange="onPlanInputsChange()"></label>
+          <label id="planExpectedACVField" hidden>Expected ACV <input id="planExpectedACV" type="number" min="1" step="any" class="form-input" onchange="onPlanInputsChange()"></label>
+        </div>
+        <div class="pl-assumption-note">
+          Currency <strong id="planCurrency"></strong> · Entry ACV <strong id="planEntryACV"></strong> · <strong id="planAnimal"></strong>
+        </div>
+        <div class="pl-inputs-error" id="planInputsError" role="alert"></div>
+      </section>
+
+      </div></details><details class="workspace-group" id="group-retention" open><summary><span>Retention &amp; expansion</span><small>Churn, NRR and revenue timing</small></summary><div class="workspace-group-body"><section class="pl-forecast-section" aria-labelledby="plExistingHeading">
+            <h3 id="plExistingHeading">Churn and expansion</h3>
+            <div class="pl-assumptions-grid">
+              <div class="pl-assumption-card">
+                <div class="pl-assumption-heading">
+                  <div>
+                    <div class="pl-assumption-name">Churn rate</div>
+                    <div class="pl-assumption-description" id="plChurnDescription">Share of opening CARR lost each year</div>
+                  </div>
+                  <div class="pl-assumption-value" style="color:#E24B4A;" id="plChurnDisplay">—</div>
+                </div>
+                <input type="range" id="plChurnSlider" min="0" max="80" step="1" value="25" oninput="onPLSlider()" aria-label="ARR churn rate" aria-describedby="plChurnEquivalents">
+                <div class="pl-assumption-note" id="plChurnEquivalents"></div>
+                <label class="pl-budget-granularity-label">Churn period
+                  <select id="plChurnPeriod" onchange="onChurnPeriodChange(this.value)">
+                    <option value="year" selected>Year</option>
+                    <option value="quarter">Quarter</option>
+                    <option value="month">Month</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="pl-assumption-card">
+                <div class="pl-assumption-heading">
+                  <div>
+                    <div class="pl-assumption-name">Expansion compensation</div>
+                    <div class="pl-assumption-description">Annual rate · timing follows churn</div>
+                  </div>
+                  <div class="pl-assumption-value" style="color:#3B6D11;" id="plExpansionDisplay">—</div>
+                </div>
+                <input type="range" id="plExpansionSlider" min="0" max="80" step="1" value="25" oninput="onPLSlider()" aria-label="Annual ARR expansion compensation">
+              </div>
+
+              <div class="pl-assumption-card">
+                <div class="pl-assumption-heading">
+                  <div>
+                    <div class="pl-assumption-name">Resulting NRR</div>
+                    <div class="pl-assumption-description">Annualized from the selected churn period</div>
+                  </div>
+                  <div class="pl-assumption-value" id="plNRROutcome">—</div>
+                </div>
+                <div id="plNRRNote" class="pl-assumption-note"></div>
+                <div id="plExpansionRateNote" class="pl-assumption-note" style="display:none;"></div>
+              </div>
+            </div>
+            <div class="pl-existing-toolbar" role="group" aria-label="Churn and expansion timing">
+              <label class="pl-budget-granularity-label">
+                First-month revenue effect
+                <input type="range" id="plExistingPhase" min="0" max="100" step="1" value="100" oninput="onExistingRetentionChange()" aria-describedby="plExistingPhaseNote">
+              </label>
+              <output id="plExistingPhaseValue" for="plExistingPhase">100%</output>
+              <span id="plExistingPhaseNote">Full effect in the month of change</span>
+            </div>
+            <div class="pl-distribution" id="plDistributionretention">
+              <div class="pl-pattern-group" role="group" aria-label="Churn and expansion distribution">
+                <span class="pl-pattern-caption">Churn and expansion distribution</span>
+                <button type="button" class="pl-pattern-btn active" id="plDistributionretentionEVEN" onclick="setDistributionPreset('retention','EVEN')">Even</button>
+                <button type="button" class="pl-pattern-btn" id="plDistributionretentionFRONT" onclick="setDistributionPreset('retention','FRONT')">Front</button>
+                <button type="button" class="pl-pattern-btn" id="plDistributionretentionBACK" onclick="setDistributionPreset('retention','BACK')">Back</button>
+              </div>
+              <details>
+                <summary>View distribution · <span id="plDistributionStatusretention">EVEN</span></summary>
+                <div class="pl-distribution-editor" id="plDistributionEditorretention"></div>
+              </details>
+            </div>
+          </section>
+
+          <button onclick="resetPL()" style="flex:none;padding:0.3rem 0.75rem;font-size:11px;font-weight:500;color:#555;background:white;border:0.5px solid #ddd;border-radius:6px;cursor:pointer;">Reset retention &amp; timing</button>
+          </div></details><details class="workspace-group" id="group-acquisition"><summary><span>New customers &amp; pricing</span><small>Signing profile, ACV and phasing</small></summary><div class="workspace-group-body"><section class="pl-forecast-section" aria-labelledby="plNewHeading">
+            <h3 id="plNewHeading">New customers</h3>
+            <div class="pl-pattern-group" role="group" aria-label="Churn and expansion on new customers" aria-describedby="plNewRetentionNote">
+              <span class="pl-pattern-caption">Churn &amp; expansion on new customers</span>
+              <button type="button" class="pl-pattern-btn active" id="plNewRetentionOn" aria-pressed="true" onclick="setNewCustomerRetention(true)">On</button>
+              <button type="button" class="pl-pattern-btn" id="plNewRetentionOff" aria-pressed="false" onclick="setNewCustomerRetention(false)">Off</button>
+            </div>
+            <div class="pl-assumption-note" id="plNewRetentionNote">Equivalent monthly rates apply from the month after acquisition.</div>
+            <div class="pl-distribution" id="plDistributionacquisition">
+              <div class="pl-pattern-group" role="group" aria-label="New CARR distribution">
+                <span class="pl-pattern-caption">New CARR distribution</span>
+                <button type="button" class="pl-pattern-btn active" id="plDistributionacquisitionEVEN" onclick="setDistributionPreset('acquisition','EVEN')">Even</button>
+                <button type="button" class="pl-pattern-btn" id="plDistributionacquisitionFRONT" onclick="setDistributionPreset('acquisition','FRONT')">Front</button>
+                <button type="button" class="pl-pattern-btn" id="plDistributionacquisitionBACK" onclick="setDistributionPreset('acquisition','BACK')">Back</button>
+              </div>
+              <details>
+                <summary>View distribution · <span id="plDistributionStatusacquisition">EVEN</span></summary>
+                <div class="pl-distribution-editor" id="plDistributionEditoracquisition"></div>
+              </details>
+            </div>
+            <div class="pl-budget-note" id="planNewARRNote"></div>
+            <div class="pl-assumption-card pl-new-phase" id="plNewCustomerPhasingCard">
+              <div class="pl-assumption-heading">
+                <div>
+                  <div class="pl-assumption-name" id="plNewCustomerPhasingLabel">New customer first-month revenue</div>
+                  <div class="pl-assumption-description" id="plNewCustomerPhasingNote">Share of monthly revenue earned in the acquisition month. Full revenue from the following month.</div>
+                </div>
+                <div class="pl-assumption-value" style="color:#185FA5;" id="plNewCustomerPhasingDisplay">100.0%</div>
+              </div>
+              <input type="range" id="plNewCustomerPhasingSlider" min="0" max="100" step="0.1" value="100" oninput="onNewCustomerPhasingChange(this.value)" aria-labelledby="plNewCustomerPhasingLabel" aria-describedby="plNewCustomerPhasingNote">
+              <div class="pl-phasing-ends">
+                <span>0% · no first-month revenue</span>
+                <span>100% · full first-month revenue</span>
+              </div>
+            </div>
+          </section>
+
+          <details class="pl-advanced">
+            <summary>Advanced · ACV and new customer pricing</summary>
+            <div class="pl-advanced-content">
+              <p><strong>Contracted ACV</strong> is annualized CARR divided by the customer count at that point in time. The matrix shows opening and closing balances.</p>
+              <p><strong>Historical ACV</strong> stays fixed for new customers throughout the plan. With <strong>Expansion ACV</strong> selected, new customer pricing follows entry ACV × (annual NRR ÷ annual GRR) to the power of the forecast year (Year 1 = one step). Existing customers continue to follow the chosen churn and expansion assumptions in either mode.</p>
+              <label class="pl-advanced-price" for="plUseExpACVCheck">
+                <input type="checkbox" id="plUseExpACVCheck" onchange="onPLCheckbox()">
+                Price new customers on Expansion ACV
+              </label>
+            </div>
+          </details>
+          </div></details><details class="workspace-group" id="group-strategy"><summary><span>Acquisition strategy</span><small>Recommended, aggressive or custom CAC</small></summary><div class="workspace-group-body"><div class="card">
+        <div class="card-title">Choose your growth strategy</div>
+        <div style="font-size:12px;color:#666;margin-bottom:1.25rem;">
+          CAC targets use the same forecast as Unit Economics. Cards show Year 1; the annual plan shows each year's target.
+        </div>
+        <div id="stratProfileNote" style="font-size:11px;color:#666;line-height:1.5;margin-bottom:1rem;"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;" id="strategyCards">
+
+          <div class="strategy-card" id="strat-efficient" onclick="selectStrategy('efficient')" style="border:1.5px solid #e0e0e0;border-radius:8px;padding:1rem;cursor:pointer;transition:all 0.2s;">
+            <div style="font-size:12px;font-weight:500;color:#333;margin-bottom:0.4rem;">Efficient growth</div>
+            <div style="font-size:11px;color:#666;line-height:1.5;margin-bottom:0.75rem;">Follow each year's Recommended CAC, limited by LTV and the acquisition profile's payback guideline. Cash flow shows the funding required.</div>
+            <div style="font-size:10px;color:#999;font-weight:500;text-transform:uppercase;letter-spacing:0.04em;">CAC target</div>
+            <div style="font-size:16px;font-weight:600;color:#333;" id="stratEffCAC">-</div>
+            <div style="font-size:10px;color:#999;margin-top:0.25rem;" id="stratEffPayback">- month payback</div>
+          </div>
+
+          <div class="strategy-card" id="strat-growth" onclick="selectStrategy('growth')" style="border:1.5px solid #e0e0e0;border-radius:8px;padding:1rem;cursor:pointer;transition:all 0.2s;">
+            <div style="font-size:12px;font-weight:500;color:#333;margin-bottom:0.4rem;">Aggressive growth</div>
+            <div style="font-size:11px;color:#666;line-height:1.5;margin-bottom:0.75rem;">Start above Recommended CAC, capped at each year's Max CAC. The premium tapers over the plan.</div>
+            <div style="font-size:10px;color:#999;font-weight:500;text-transform:uppercase;letter-spacing:0.04em;">CAC target</div>
+            <div style="font-size:16px;font-weight:600;color:#BA7517;" id="stratGrowCAC">-</div>
+            <div style="font-size:10px;color:#BA7517;margin-top:0.25rem;" id="stratGrowNote">-</div>
+          </div>
+
+          <div class="strategy-card" id="strat-custom" onclick="selectStrategy('custom')" style="border:1.5px solid #e0e0e0;border-radius:8px;padding:1rem;cursor:pointer;transition:all 0.2s;">
+            <div style="font-size:12px;font-weight:500;color:#333;margin-bottom:0.4rem;">Custom</div>
+            <div style="font-size:11px;color:#666;line-height:1.5;margin-bottom:0.75rem;">Set your own CAC. The model shows the budget and flags when CAC exceeds its modeled limits.</div>
+            <div style="font-size:10px;color:#999;font-weight:500;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:0.4rem;">Your CAC</div>
+            <input type="number" id="customCACInput" min="0" step="any" onclick="event.stopPropagation();selectStrategy('custom')" oninput="onCustomCACChange(this.value)" style="width:100%;padding:0.4rem 0.5rem;border:0.5px solid #ddd;border-radius:6px;font-size:13px;font-weight:500;" placeholder="-">
+          </div>
+
+        </div>
+
+        <!-- Timeframe warning -->
+        <div id="strategyWarning" style="display:none;margin-top:1rem;"></div>
+      </div>
+
+      </div></details><details class="workspace-group" id="group-budget"><summary><span>Budget allocation</span><small>Annual sales and marketing spend</small></summary><div class="workspace-group-body"><p id="workspaceBudgetPrompt" class="workspace-helper">Choose a CAC strategy to edit the annual budget.</p><div id="workspaceBudgetControls" hidden></div><details class="workspace-info"><summary>💡 How to think about budget allocation</summary><div class="collapsible-inner" style="padding:1rem 1.25rem;">
+                <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem;">
+
+                  <div style="background:white;border:0.5px solid #e0e0e0;border-radius:6px;padding:0.75rem;">
+                    <div style="font-size:12px;font-weight:500;color:#333;margin-bottom:0.4rem;">👤 Personnel costs</div>
+                    <div style="font-size:11px;color:#666;line-height:1.6;">
+                      All salaries, commissions and recruiting costs for people directly involved in winning new customers.<br><br>
+                      <strong style="color:#333;">Includes:</strong> AE, SDR, BDR, Solutions Engineer (pre-sales portion), Sales Manager, recruitment fees.<br><br>
+                      <strong style="color:#333;">Does not include:</strong> Customer Success (post-signing), Product, Engineering.
+                    </div>
+                  </div>
+
+                  <div style="background:white;border:0.5px solid #e0e0e0;border-radius:6px;padding:0.75rem;">
+                    <div style="font-size:12px;font-weight:500;color:#333;margin-bottom:0.4rem;">🤝 Sales &amp; acquisition activities</div>
+                    <div style="font-size:11px;color:#666;line-height:1.6;">
+                      Direct costs of moving a deal forward — everything that happens between first contact and signed contract.<br><br>
+                      <strong style="color:#333;">Includes:</strong> Travel, demos, PoC/pilots, conferences, sales tools (CRM, Outreach, LinkedIn Sales Nav), entertainment.<br><br>
+                      <strong style="color:#333;">Note:</strong> Travel and tools are per-person costs — they belong here, not in personnel.
+                    </div>
+                  </div>
+
+                  <div style="background:white;border:0.5px solid #e0e0e0;border-radius:6px;padding:0.75rem;">
+                    <div style="font-size:12px;font-weight:500;color:#333;margin-bottom:0.4rem;">📣 Marketing &amp; demand generation</div>
+                    <div style="font-size:11px;color:#666;line-height:1.6;">
+                      Everything that creates awareness and generates inbound leads before a salesperson is involved.<br><br>
+                      <strong style="color:#333;">Includes:</strong> Paid ads, content, SEO/SEM, marketing automation (HubSpot), webinars, PR, brand, field marketing events.<br><br>
+                      <strong style="color:#333;">Note:</strong> For Mice/Rabbits this is the primary bucket. For Elephants it is mostly ABM support.
+                    </div>
+                  </div>
+
+                </div>
+
+                <div style="margin-top:1rem;padding:0.6rem 0.75rem;background:#fafafa;border-radius:6px;font-size:11px;color:#666;line-height:1.6;">
+                  <strong style="color:#333;">Default splits are based on industry benchmarks</strong> for your animal type. You can adjust per year — for example higher personnel in Year 1 when you are hiring, shifting to more marketing in Year 2 as the team is ramped up.
+                </div>
+              </div>
+            </details><button onclick="resetAllocations()" style="flex:none;padding:0.3rem 0.75rem;font-size:11px;font-weight:500;color:#555;background:white;border:0.5px solid #ddd;border-radius:6px;cursor:pointer;" title="Reset to strategy defaults">Reset budget allocations</button>
+          </div></details><details class="workspace-group" id="group-cash"><summary><span>Cash &amp; payment timing</span><small>Opening balance, OpEx and collections</small></summary><div class="workspace-group-body"><div style="font-size:12px;color:#666;line-height:1.6;margin-bottom:1rem;">Schedule customer signings and S&amp;M cash payments independently. The model calculates monthly recognized revenue, collections, cash-neutral S&amp;M capacity and possible liquidity shortfalls.</div>
+          <div style="display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:1rem;align-items:end;">
+            <label style="font-size:11px;display:flex;flex-direction:column;gap:5px;">Opening cash
+              <input id="cashOpening" class="form-input" type="number" min="0" value="0" onchange="updateCashAssumptions()">
+            </label>
+            <label style="font-size:11px;display:flex;flex-direction:column;gap:5px;">Other operating cash out / month
+              <input id="cashOtherOpex" class="form-input" type="number" min="0" value="0" onchange="updateCashAssumptions()">
+            </label>
+            <label style="font-size:11px;display:flex;flex-direction:column;gap:5px;">Collection delay
+              <select id="cashCollectionLag" class="form-input" onchange="updateCashAssumptions()">
+                <option value="0">Same month</option><option value="1">1 month</option><option value="2">2 months</option><option value="3">3 months</option>
+              </select>
+            </label>
+          </div>
+          <div style="font-size:12px;font-weight:500;margin:1rem 0 0.5rem;">Quarterly S&amp;M cash allocation</div>
+          <div style="font-size:11px;color:#777;margin-bottom:0.75rem;">Each year must total 100%. Allocation of cash out is independent of customer signing pattern.</div>
+          <div id="quarterSMControls"></div>
+          <div id="cashQuarterWarning" class="form-helper" style="display:none;color:#BA7517;"></div>
+          </div></details><details class="workspace-group" id="group-profile"><summary><span>Animal profile &amp; benchmarks</span><small>Your segment, characteristics and GTM</small></summary><div class="workspace-group-body"><div class="card">
+        <div class="card-title" id="s2SituationTitle">📊 Your Current Situation (from Step 1)</div>
+        <div class="metric-grid">
+          <div class="metric-box"><div class="metric-label">Your Animal</div><div class="metric-value" id="s2Animal">-</div></div>
+          <div class="metric-box"><div class="metric-label">Customers</div><div class="metric-value" id="s2Customers">-</div></div>
+          <div class="metric-box"><div class="metric-label">Annual Rev</div><div class="metric-value" id="s2Revenue">-</div></div>
+          <div class="metric-box"><div class="metric-label">ACV — Annual Contract Value <span style="font-size:10px;color:#999;">(Rev ÷ Customers)</span></div><div class="metric-value" id="s2ACV">-</div></div>
+        </div>
+      </div>
+
+      <details class="workspace-info"><summary id="classificationTitle">🎯 Why you were classified as this animal</summary><div class="collapsible-inner">
+
+            <!-- ACV spectrum bar -->
+            <div style="margin-bottom:1.5rem;">
+              <div style="font-size:12px;font-weight:500;color:#333;margin-bottom:0.75rem;">The ACV spectrum — where do you sit?</div>
+              <div style="position:relative;height:32px;border-radius:6px;overflow:hidden;display:flex;margin-bottom:0.5rem;">
+                <div style="flex:1;background:#E6F1FB;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:500;color:#185FA5;text-align:center;">🐭 Mice<br><span style="font-weight:400;" id="specMice"></span></div>
+                <div style="flex:1;background:#EAF3DE;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:500;color:#3B6D11;text-align:center;">🐰 Rabbits<br><span style="font-weight:400;" id="specRabbits"></span></div>
+                <div style="flex:1;background:#FAEEDA;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:500;color:#BA7517;text-align:center;">🦌 Deer<br><span style="font-weight:400;" id="specDeer"></span></div>
+                <div style="flex:1;background:#FCEBEB;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:500;color:#A32D2D;text-align:center;">🐘 Elephants<br><span style="font-weight:400;" id="specElephants"></span></div>
+                <div style="flex:1;background:#EEEDFE;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:500;color:#3C3489;text-align:center;">🐋 Whales<br><span style="font-weight:400;" id="specWhales"></span></div>
+              </div>
+              <div style="font-size:11px;color:#666;" id="classificationACVReason">-</div>
+            </div>
+
+            <!-- Classification logic explanation -->
+            <div style="font-size:12px;color:#666;line-height:1.7;margin-bottom:1.25rem;" id="classificationLogic">-</div>
+
+            <!-- Mismatch warning (shown only if detected) -->
+            <div id="classificationWarning" style="display:none;"></div>
+
+            <!-- Alternative animal suggestion -->
+            <div id="classificationAlternative" style="display:none;"></div>
+
+          </div>
+        </details><details class="workspace-info"><summary id="animalIntroTitle">About Your Animal</summary><div class="collapsible-inner">
+            <div style="margin-bottom:1rem;"><strong>Characteristics:</strong><br><span id="animalCharacteristics">-</span></div>
+            <div style="margin-bottom:1rem;margin-top:0.5rem;padding:0.6rem 0.75rem;background:#fafafa;border-left:3px solid #e0e0e0;border-radius:0 6px 6px 0;font-size:11px;color:#666;line-height:1.6;"><strong style="color:#333;">Growth characteristics:</strong><br><span id="animalGrowthChar">-</span></div>
+            <div style="margin-bottom:1rem;"><strong>Example Companies:</strong><br><span id="animalExamples">-</span></div>
+            <div style="font-size:11px;color:#666;line-height:1.5;"><strong>At this ARPA level:</strong><br><span id="animalSummary">-</span></div>
+          </div>
+        </details><div class="card">
+        <div class="card-title">📊 Benchmark Metrics For Your Animal <span style="font-size:11px;font-weight:400;color:#999;">— industry benchmarks for your category</span></div>
+        <div class="metric-grid">
+          <div class="metric-box"><div class="metric-label">Benchmark Churn</div><div class="metric-value" id="benchChurn">-</div></div>
+          <div class="metric-box"><div class="metric-label">LTV — Lifetime Value <span style="font-size:10px;color:#999;">(at benchmark churn)</span></div><div class="metric-value" id="benchLTV">-</div></div>
+          <div class="metric-box"><div class="metric-label">Rec. CAC <span style="font-size:10px;color:#999;" id="benchCACLabel">(21-month payback)</span></div><div class="metric-value" id="benchCAC">-</div></div>
+          <div class="metric-box"><div class="metric-label">GTM Strategy</div><div class="metric-value" id="benchGTM">-</div><div class="form-helper" style="margin-top:0.25rem;" id="benchGTMFull">-</div></div>
+        </div>
+        <div class="benchmark-box">
+          <div style="font-size:12px;font-weight:500;margin-bottom:0.75rem;">📢 What is Go-to-Market (GTM)?</div>
+          <div style="font-size:12px;line-height:1.6;color:#666;">Your <strong>GTM strategy</strong> is how you acquire and convert customers.<br><br><span id="gtmExplanation"></span></div>
+        </div>
+      </div>
+
+      </div></details><details class="workspace-group" id="group-information"><summary><span>Definitions &amp; guides</span><small>ARR, CARR, ACV, LTV, CAC and GTM</small></summary><div class="workspace-group-body"><details class="workspace-info"><summary>📖 Key Metrics Explained</summary><div class="collapsible-inner">
+
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.25rem;">
+
+              <div style="background:white;border:0.5px solid #e0e0e0;border-radius:6px;padding:1rem;">
+                <div style="font-size:13px;font-weight:500;color:#333;margin-bottom:0.4rem;">ARR — Annual Recurring Revenue</div>
+                <div style="font-size:12px;color:#666;line-height:1.6;">
+                  Recurring subscription revenue expressed as an annual run rate. A subscription worth 1,000 per month represents 12,000 in ARR.
+                </div>
+              </div>
+
+              <div style="background:white;border:0.5px solid #e0e0e0;border-radius:6px;padding:1rem;">
+                <div style="font-size:13px;font-weight:500;color:#333;margin-bottom:0.4rem;">CARR — Contracted Annual Recurring Revenue</div>
+                <div style="font-size:12px;color:#666;line-height:1.6;">
+                  In this model, the annualized recurring value of active customer contracts. Opening CARR is the value at the start of a period; Closing CARR is the value at its end. New CARR is the annualized value added by new customers during the period.<br>
+                  <span style="color:#999;font-size:11px;">A contract worth 12,000 per year adds 12,000 in CARR and earns 1,000 in revenue per full month.</span>
+                </div>
+              </div>
+
+              <div style="background:white;border:0.5px solid #e0e0e0;border-radius:6px;padding:1rem;">
+                <div style="font-size:13px;font-weight:500;color:#333;margin-bottom:0.4rem;">ACV — Annual Contract Value</div>
+                <div style="font-size:12px;color:#666;line-height:1.6;">
+                  The total revenue one customer pays per year. Calculated as total annual revenue divided by number of customers.<br>
+                  <span style="color:#999;font-size:11px;">Formula: Total ARR ÷ Customers</span>
+                </div>
+              </div>
+
+              <div style="background:white;border:0.5px solid #e0e0e0;border-radius:6px;padding:1rem;">
+                <div style="font-size:13px;font-weight:500;color:#333;margin-bottom:0.4rem;">ARPA — Average Revenue Per Account</div>
+                <div style="font-size:12px;color:#666;line-height:1.6;">
+                  Essentially the same as ACV, but used in monthly terms by analysts and investors. Used to track pricing trends over time.<br>
+                  <span style="color:#999;font-size:11px;">Formula: MRR ÷ Customers (monthly)</span>
+                </div>
+              </div>
+
+              <div style="background:white;border:0.5px solid #e0e0e0;border-radius:6px;padding:1rem;">
+                <div style="font-size:13px;font-weight:500;color:#333;margin-bottom:0.4rem;">LTV — Lifetime Value</div>
+                <div style="font-size:12px;color:#666;line-height:1.6;">
+                  The total gross profit a customer generates over their entire relationship with you. Higher LTV means you can afford to spend more acquiring each customer.<br>
+                  <span style="color:#999;font-size:11px;">Expected lifetime gross profit at entry ACV, using churn timing</span>
+                </div>
+              </div>
+
+              <div style="background:white;border:0.5px solid #e0e0e0;border-radius:6px;padding:1rem;">
+                <div style="font-size:13px;font-weight:500;color:#333;margin-bottom:0.4rem;">CAC — Customer Acquisition Cost</div>
+                <div style="font-size:12px;color:#666;line-height:1.6;">
+                  The total sales and marketing spend required to win one new customer. The ratio of LTV to CAC tells you whether your growth is sustainable.<br>
+                  <span style="color:#999;font-size:11px;">Formula: Total S&amp;M Spend ÷ New Customers Won</span>
+                </div>
+              </div>
+
+            </div>
+
+            <div style="margin-top:1rem;padding:0.75rem 1rem;background:#fafafa;border-radius:6px;font-size:11px;color:#666;line-height:1.6;">
+              <strong style="color:#333;">The key relationship:</strong> LTV should be at least 3× CAC for a healthy SaaS business. LTV:CAC below 3× means you're spending too much to acquire customers relative to what they're worth. Above 5× often means you're under-investing in growth.
+            </div>
+
+          </div>
+        </details><details class="workspace-info"><summary>How Go-to-Market (GTM) Changes by Animal</summary><div class="collapsible-inner">
+            <div class="collapsible-item"><strong>🐭 Mice:</strong> Product-Led Growth (PLG) — Users self-serve, viral loops, freemium. No sales team needed.</div>
+            <div class="collapsible-item"><strong>🐰 Rabbits:</strong> Marketing-Led Growth (MLG) + Self-Serve — Marketing generates leads, light sales assistance.</div>
+            <div class="collapsible-item"><strong>🦌 Deer:</strong> MLG + Sales-Led Growth (SLG) — Marketing + inside sales team. Sales cycles 1–2 months.</div>
+            <div class="collapsible-item"><strong>🐘 Elephants:</strong> Sales-Led Growth (SLG) — Enterprise sales, field teams, ABM. Long cycles 1–2 quarters.</div>
+            <div class="collapsible-item"><strong>🐋 Whales:</strong> Founder-Led Sales — Founder involvement, strategic partnerships. Cycles 6–18 months.</div>
+          </div>
+        </details></div></details><div class="sidebar-footer"><a href="https://anekblm.github.io/reverside/" target="_blank" rel="noopener">Open original version</a><span>Separate V2 experiment</span></div></aside>
+<button type="button" id="workspaceBackdrop" class="workspace-backdrop" onclick="toggleWorkspaceSidebar()" aria-label="Close assumptions panel" tabindex="-1"></button>
+<main class="workspace-main" id="workspaceMain">
+<div class="workspace-toolbar"><div class="workspace-title"><button type="button" id="workspaceSidebarToggle" class="icon-button" aria-controls="planWorkspaceSidebar" aria-expanded="true" onclick="toggleWorkspaceSidebar()" title="Show or hide assumptions">◧<span class="sr-only">Toggle assumptions panel</span></button><div><small>PLAN / WORKSPACE V2</small><h1>Your growth plan</h1></div></div><button type="button" class="workspace-setup-button" onclick="goToStep1()">Business setup</button></div>
+<div class="workspace-results"><div class="workspace-kpis" aria-label="Plan overview">
+<div><span>Closing CARR</span><strong id="workspaceClosingCarr">—</strong><small id="workspaceTargetNote">Target-driven forecast</small></div>
+<div><span>New customers needed</span><strong id="workspaceNewCustomers">—</strong><small>Across the selected time period</small></div>
+<div><span>Recognized revenue</span><strong id="workspaceRevenue">—</strong><small>Earned across the plan</small></div>
+<div><span>S&amp;M budget</span><strong id="workspaceSpend">Choose CAC</strong><small id="workspaceSpendNote">Set an acquisition strategy</small></div>
+</div><div class="card workspace-forecast" style="margin-top:0;" id="workspaceForecast">
+          <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;">CARR, revenue &amp; contribution</div>
+          <details class="workspace-forecast-help"><summary>CARR · Contracted Annual Recurring Revenue</summary><div><p id="plCarrDefinition" style="font-size:12px;color:#666;line-height:1.6;margin:0 0 0.75rem;">
+            <strong>CARR = Contracted Annual Recurring Revenue</strong> — the annualized recurring value of active customer contracts.
+            A contract worth 12,000 per year represents 12,000 in CARR and earns 1,000 in revenue per full month.
+          </p>
+          <div style="font-size:12px;color:#666;margin-bottom:1.25rem;">
+            Adjust churn and expansion to model your growth scenario. Churn uses the selected period and expansion follows the same timing. New customer phasing applies to revenue in the acquisition month. This forecast shows gross profit less sales &amp; marketing, and excludes other operating costs, financing cash flows, and working capital. It is not a cash-runway forecast.
+            <div style="margin-top:0.5rem;font-size:11px;color:#666;line-height:1.6;">
+              Expansion is entered as an annual rate. For a monthly or quarterly churn period, the model converts it to an equivalent period rate and applies it to that period’s opening CARR.
+            </div>
+            <div style="margin-top:0.4rem;padding:0.25rem 0.6rem;display:inline-block;background:#fafafa;border:0.5px solid #e0e0e0;border-radius:4px;font-size:11px;color:#999;">
+              S&amp;M spending is independently scheduled by quarter below
+            </div>
+          </div>
+
+          </div></details><div class="pl-matrix-toolbar">
+            <div class="pl-carr-view" role="group" aria-label="CARR display" aria-describedby="plCarrViewNote">
+              <button type="button" class="pl-pattern-btn active" id="plCarrFullYear" aria-pressed="true" onclick="setPlCarrView('fullYear')">Full Year CARR</button>
+              <button type="button" class="pl-pattern-btn" id="plCarrPeriod" aria-pressed="false" onclick="setPlCarrView('period')">Period CARR</button>
+              <span id="plCarrViewNote">Period CARR scales the annual run rate to the length of each column.</span>
+            </div>
+            <div class="pl-matrix-actions">
+              <button type="button" class="pl-pattern-btn" id="plMonthsAndYears" aria-controls="plTable" aria-pressed="false" onclick="togglePlMonthsAndYears()">Months + years</button>
+              <button type="button" class="pl-pattern-btn" id="plMatrixToggle" aria-controls="plTable" aria-expanded="true" onclick="togglePlMatrix()">Show totals only</button>
+            </div>
+          </div>
+          <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;">
+            <div id="plTable"></div>
+          </div>
+        </div>
+
+      <div id="budgetSummarySection" style="display:none;">
+
+        <div class="card">
+          <div class="card-title">Budget summary</div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;">
+            <div class="metric-box">
+              <div class="metric-label">Strategy</div>
+              <div class="metric-value" id="s3StrategyLabel" style="font-size:13px;">-</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">CAC target · Year 1</div>
+              <div class="metric-value" id="s3MaxCAC">-</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">New customers needed</div>
+              <div class="metric-value" id="s3NewCustomers">-</div>
+            </div>
+            <div class="metric-box" style="background:#E6F1FB;border-color:#b5d4f4;">
+              <div class="metric-label" style="color:#185FA5;">Total budget (<span id="s3TimeframeLabel">-</span>)</div>
+              <div class="metric-value" id="s3TotalBudget" style="color:#185FA5;font-size:15px;">-</div>
+            </div>
+          </div>
+          <div id="s3Payback" style="font-size:12px;color:#666;margin-top:0.75rem;"></div>
+        </div>
+
+        <!-- STEP 3: ANNUAL PLAN -->
+        <div class="card workspace-output-card">
+          <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;">Annual budget overview<span>Annual budget<span style="font-size:11px;font-weight:400;color:#999;">— adjust share % per year if needed</span></span>
+            </div>
+
+          <!-- How to think about this — collapsible -->
+          <div id="allocationWarning" style="display:none;margin-bottom:0.75rem;"></div>
+          <div style="overflow-x:auto;">
+            <div id="annualPlanTable"></div>
+          </div>
+        </div>
+
+        <!-- MONTHLY CASH ENGINE -->
+        <div class="card workspace-output-card" id="monthlyCashCard">
+          <div class="card-title">Cash flow<span style="font-size:11px;color:#999;font-weight:400;">— monthly engine</span></div>
+          <div id="cashFlowPanel" style="margin-top:1rem;"></div>
+        </div>
+
+        <!-- CONVERSION WATERFALL -->
+        <div class="card">
+          <div class="card-title" id="waterfallTitle">Conversion funnel</div>
+          <div style="font-size:12px;color:#666;margin-bottom:1.25rem;" id="waterfallDesc">-</div>
+          <div id="waterfallContent"></div>
+        </div>
+
+        <div id="recommendationsBox"></div>
+
+      </div></div></main></div></div>
+  </div>
+</div>
+
+<script type="module" src="./src/app.js"></script>
+</body>
+</html>
