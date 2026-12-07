@@ -65,6 +65,35 @@ const setTarget=({app,node},amount)=>{
 };
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-6*Math.max(1,Math.abs(a),Math.abs(b)),a+' != '+b);
 
+test('workspace sidebar visibility preserves the forecast and editable scenario',()=>{
+  const {app,node,win}=createApp(24);
+  app.selectStrategy('efficient');
+  app.togglePlQtr(0);
+  const plan=win._latestMonthlyPlan;
+  const matrix=node('plTable').innerHTML;
+  app.toggleWorkspaceSidebar();
+  assert.equal(node('planWorkspaceSidebar').inert,true);
+  assert.equal(win._latestMonthlyPlan,plan);
+  assert.equal(node('plTable').innerHTML,matrix);
+  app.toggleWorkspaceSidebar();
+  assert.equal(node('planWorkspaceSidebar').inert,false);
+  assert.equal(node('workspaceClosingCarr').textContent,currencyFormats.SEK(plan.summary.endingARR));
+});
+
+test('workspace budget editing uses the same allocations as its read-only annual overview',()=>{
+  const {app,node,win}=createApp(24);
+  assert.equal(node('workspaceBudgetControls').hidden,true);
+  app.selectStrategy('efficient');
+  assert.equal(node('workspaceBudgetControls').hidden,false);
+  assert.match(node('workspaceBudgetControls').innerHTML,/onAllocInput\(0,'sales'/);
+  assert.doesNotMatch(node('annualPlanTable').innerHTML,/<input|<button/);
+  app.onAllocInput(0,'sales','60');
+  const year=win._latestMonthlyPlan.years[0];
+  close(year.smPaid,win._latestMonthlyPlan.annualSM[0]);
+  assert.equal(node('workspaceSpend').textContent,currencyFormats.SEK(win._latestMonthlyPlan.summary.totalSM));
+  assert.match(node('workspaceBudgetControls').innerHTML,/value="60"/);
+});
+
 test('36 months starts with 3 year columns; Y2 Q3 expands only Jul–Sep, then collapses',()=>{
   const {app,node}=createApp(36);
   assert.equal(width(node),4);

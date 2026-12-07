@@ -73,7 +73,7 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
     document.getElementById('headerAnimal').textContent = state.productName;
     document.getElementById('headerAnimalEmoji').textContent = animals[state.animal].emoji + ' ' + state.animal;
     updateStep2Display(!fromPlan);
-    switchStep(2);
+    goToStep3();
   }
 
   function updateStep2Display(resetChurn = true) {
@@ -431,17 +431,17 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
       }
 
       if (state.churn > 0.30 && state.animal !== 'Mice') {
-        msgs.push(`⚠️ <strong>Churn of ${churnPct}% is unusually high for ${state.animal}.</strong> At this rate, the average customer stays only ${(1/state.churn).toFixed(1)} years. 
+        msgs.push(`⚠️ <strong>Churn of ${churnPct}% is unusually high for ${state.animal}.</strong> At this rate, the average customer stays only ${(1/state.churn).toFixed(1)} years.
           Focus on retention before scaling acquisition — every lost customer increases the new customers needed to hit your target.`);
       }
 
       if (state.grossMargin < 0.60) {
-        msgs.push(`⚠️ <strong>Gross margin of ${Math.round(state.grossMargin*100)}% is below SaaS norms.</strong> Low margin compresses LTV and shrinks the budget you can justify spending on acquisition. 
+        msgs.push(`⚠️ <strong>Gross margin of ${Math.round(state.grossMargin*100)}% is below SaaS norms.</strong> Low margin compresses LTV and shrinks the budget you can justify spending on acquisition.
           SaaS benchmark is 70–80%. Consider infrastructure optimisation or pricing adjustments.`);
       }
 
       if (currentRecCAC > state.maxCAC * 0.9) {
-        msgs.push(`⚠️ <strong>Rec CAC is close to Max CAC</strong> — there is little room between your recommended spend and the absolute ceiling. 
+        msgs.push(`⚠️ <strong>Rec CAC is close to Max CAC</strong> — there is little room between your recommended spend and the absolute ceiling.
           Any inefficiency in acquisition will push you into loss-making territory per customer.`);
       }
 
@@ -635,6 +635,58 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
   let selectedStrategy = null; // 'efficient' | 'growth' | 'custom'
   let customCAC = null;
   let planEconomics = [];
+  let workspaceEntered = false;
+  let workspaceSidebarOpen = true;
+
+  function setWorkspaceSidebar(open) {
+    workspaceSidebarOpen=open;
+    const shell=document.getElementById('planWorkspaceShell');
+    shell?.classList.toggle?.('sidebar-collapsed',!open);
+    const sidebar=document.getElementById('planWorkspaceSidebar');
+    if(sidebar) sidebar.inert=!open;
+    document.getElementById('workspaceSidebarToggle')?.setAttribute?.('aria-expanded',String(open));
+    if(!open) document.getElementById('workspaceSidebarToggle')?.focus?.({preventScroll:true});
+  }
+
+  function toggleWorkspaceSidebar() { setWorkspaceSidebar(!workspaceSidebarOpen); }
+
+  function updateWorkspaceSummary(model) {
+    const fmt=currencyFormats[state.currency];
+    const put=(id,value)=>{const el=document.getElementById(id);if(el) el.textContent=value;};
+    put('workspaceClosingCarr',fmt(model.summary.endingARR));
+    put('workspaceTargetNote','Target '+fmt(state.targetRevenue));
+    put('workspaceNewCustomers',model.summary.newCustomersNeeded.toLocaleString());
+    put('workspaceRevenue',fmt(model.summary.totalRecognizedRevenue));
+    put('workspaceSpend',selectedStrategy?fmt(model.summary.totalSM):'Choose CAC');
+    put('workspaceSpendNote',selectedStrategy?'Across '+state.timeframe+' months':'Set an acquisition strategy');
+    const editor=document.getElementById('workspaceBudgetControls');
+    if(editor) editor.hidden=!selectedStrategy;
+    const prompt=document.getElementById('workspaceBudgetPrompt');
+    if(prompt) prompt.hidden=Boolean(selectedStrategy);
+  }
+
+  function renderWorkspaceBudgetControls(cols,fmt) {
+    const el=document.getElementById('workspaceBudgetControls');
+    if(!el) return;
+    const opened=new Set([...(el.querySelectorAll?.('details[open]')??[])].map(n=>Number(n.dataset.year)));
+    if(!el.dataset.ready) opened.add(0);
+    const categories=[['sales','Personnel'],['salesact','Sales activities'],['mkt','Marketing']];
+    const toggles=categories.map(([key,title])=>'<label class="workspace-budget-toggle"><input type="checkbox" '+
+      (!yearAllocs['disabled_'+key]?'checked':'')+' onchange="toggleAllocRow(\''+key+'\',this.checked)">'+title+'</label>').join('');
+    el.innerHTML='<div class="workspace-budget-toggles">'+toggles+'</div>'+cols.map(col=>
+      '<details class="workspace-budget-year" data-year="'+col.y+'" '+(opened.has(col.y)?'open':'')+'><summary>Year '+(col.y+1)+
+      '<small>CAC '+fmt(col.yearCAC)+' · '+fmt(col.allocBudget)+'</small></summary>'+
+      '<label>New customer share (%)<input type="number" min="0" max="100" value="'+col.pct+'" onchange="onSplitChange('+col.y+',this.value)"></label>'+
+      categories.map(([key,title])=>{
+        const disabled=yearAllocs['disabled_'+key];
+        const locked=Boolean(yearAllocs['lock_'+key+'_'+col.y]);
+        return '<div class="workspace-budget-row"><label>'+title+' (%)<input type="number" min="0" max="100" '+(disabled?'disabled':'')+
+          ' value="'+(disabled?0:col.alloc[key]||0)+'" onchange="onAllocInput('+col.y+',\''+key+'\',this.value)"></label>'+
+          '<button type="button" aria-pressed="'+locked+'" aria-label="'+(locked?'Unlock':'Lock')+' '+title+' Year '+(col.y+1)+
+          '" onclick="toggleLock('+col.y+',\''+key+'\')">'+(locked?'Locked':'Lock')+'</button></div>';
+      }).join('')+'</details>').join('');
+    el.dataset.ready='true';
+  }
 
   function acquisitionEconomicsForPeriod(model,period) {
     const months=model.months.slice(period.startMonth-1,period.endMonth);
@@ -868,6 +920,7 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
     buildPL(years, fmt);
     populateStrategyCards();
     renderStrategyWarning();
+    updateWorkspaceSummary(window._latestMonthlyPlan);
     document.getElementById('budgetSummarySection').style.display=selectedStrategy?'block':'none';
     if (!selectedStrategy) return;
 
@@ -1069,7 +1122,12 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
     html += `<div></div>`;
 
     html += '</div>';
-    el.innerHTML = html;
+    // Keep the annual overview read-only; the same controls live in the sidebar.
+    renderWorkspaceBudgetControls(cols,fmt);
+    el.innerHTML = html.replace(/<input\b[^>]*>/g,tag=>{
+      const value=tag.match(/value="([^"]*)"/);
+      return value?'<span>'+value[1]+'</span>':'';
+    }).replace(/<button\b[^>]*>[\s\S]*?<\/button>/g,'');
   }
 
   // Initialize P&L sliders from state when entering step 3
@@ -2065,6 +2123,11 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
     // Step 3 gets full desktop width, steps 1-2 stay narrow
     const container = document.querySelector('.container');
     if (container) container.style.maxWidth = step === 3 ? '1400px' : '900px';
+    document.body?.classList.toggle('workspace-mode',step===3);
+    if(step===3&&!workspaceEntered){
+      workspaceEntered=true;
+      setWorkspaceSidebar(!window.matchMedia?.('(max-width: 900px)')?.matches);
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -2139,6 +2202,7 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
 // Transitional bridge for inline HTML event handlers. Step-by-step, handlers will
 // move to addEventListener inside the corresponding feature module.
 Object.assign(window, {
+  toggleWorkspaceSidebar,
   updateCurrency,
   onStageChange,
   goToStep2,
@@ -2172,4 +2236,9 @@ Object.assign(window, {
   setPlCarrView,
   updateCashAssumptions,
   updateQuarterSM
+});
+
+window.addEventListener?.('keydown',event=>{
+  if(event.key==='Escape'&&workspaceSidebarOpen&&document.getElementById('step3')?.classList.contains('active'))
+    setWorkspaceSidebar(false);
 });
