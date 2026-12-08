@@ -80,6 +80,50 @@ test('workspace sidebar visibility preserves the forecast and editable scenario'
   assert.equal(node('workspaceClosingCarr').textContent,currencyFormats.SEK(plan.summary.endingARR));
 });
 
+test('expansion starts equal to churn and stays independent of target changes',()=>{
+  const ctx=createApp(36);
+  const {app,node,win}=ctx;
+  assert.equal(node('plExpansionSlider').value,node('plChurnSlider').value);
+  close(win._latestMonthlyPlan.years[0].originalEndARR,500000);
+  setTarget(ctx,3000000);
+  assert.equal(node('plExpansionSlider').value,25);
+  node('plChurnSlider').value='40';
+  app.onPLSlider();
+  assert.equal(node('plExpansionSlider').value,25);
+  node('plExpansionSlider').value='10';
+  app.onPLSlider();
+  app.resetPL();
+  assert.equal(node('plExpansionSlider').value,node('plChurnSlider').value);
+  close(win._latestMonthlyPlan.years[0].originalEndARR,500000);
+});
+
+test('the pinned timeline follows forecast overflow and synchronizes both scroll directions',()=>{
+  const {app,node,win}=createApp(36);
+  const forecast=node('plTableScroll'),timeline=node('workspaceTimelineScroll');
+  forecast.clientWidth=700;
+  forecast.scrollWidth=1900;
+  forecast.scrollLeft=240;
+  timeline.clientWidth=750;
+  timeline.scrollLeft=0;
+  const plan=win._latestMonthlyPlan;
+  app.togglePlQtr(0);
+  assert.equal(node('workspaceTimeline').hidden,false);
+  assert.equal(node('workspaceTimelineWidth').style.width,'1950px');
+  assert.equal(timeline.scrollLeft,240);
+  timeline.scrollLeft=950;
+  app.onWorkspaceScroll('timeline');
+  assert.equal(forecast.scrollLeft,950);
+  forecast.scrollLeft=100;
+  app.onWorkspaceScroll('forecast');
+  assert.equal(timeline.scrollLeft,100);
+  forecast.scrollWidth=700;
+  forecast.scrollLeft=0;
+  app.togglePlQtr(0);
+  assert.equal(node('workspaceTimeline').hidden,true);
+  assert.equal(timeline.scrollLeft,0);
+  assert.equal(win._latestMonthlyPlan,plan);
+});
+
 test('workspace budget editing uses the same allocations as its read-only annual overview',()=>{
   const {app,node,win}=createApp(24);
   assert.equal(node('workspaceBudgetControls').hidden,true);
