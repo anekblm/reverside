@@ -656,17 +656,15 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
     const forecast=document.getElementById('plTableScroll');
     const timeline=document.getElementById('workspaceTimelineScroll');
     if(!forecast||!timeline) return;
-    const source=origin==='timeline'?timeline:forecast;
-    const target=origin==='timeline'?forecast:timeline;
-    if(Math.abs(target.scrollLeft-source.scrollLeft)>0.5) target.scrollLeft=source.scrollLeft;
+    if(origin==='timeline') forecast.scrollLeft=Number(timeline.value);
+    else timeline.value=String(forecast.scrollLeft);
   }
 
   function refreshWorkspaceScroll() {
     const forecast=document.getElementById('plTableScroll');
     const timeline=document.getElementById('workspaceTimelineScroll');
     const dock=document.getElementById('workspaceTimeline');
-    const spacer=document.getElementById('workspaceTimelineWidth');
-    if(!forecast||!timeline||!dock||!spacer) return;
+    if(!forecast||!timeline||!dock) return;
     if(window.ResizeObserver&&!workspaceScrollObserver) {
       workspaceScrollObserver=new window.ResizeObserver(refreshWorkspaceScroll);
       workspaceScrollObserver.observe(forecast);
@@ -675,7 +673,7 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
     const range=forecast.scrollWidth-forecast.clientWidth;
     if(!Number.isFinite(range)) return;
     dock.hidden=range<1;
-    spacer.style.width=(timeline.clientWidth+Math.max(0,range))+'px';
+    timeline.max=String(Math.max(0,range));
     onWorkspaceScroll('forecast');
   }
 
