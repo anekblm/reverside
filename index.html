@@ -6,7 +6,7 @@
   <title>ReverSide · Workspace V2</title>
   <link rel="stylesheet" href="./src/ui/main.css">
 
-<link rel="stylesheet" href="./src/ui/workspace.css?v=20261208-1"></head>
+<link rel="stylesheet" href="./src/ui/workspace.css?v=20261208-2"></head>
 <body>
 
 
@@ -705,7 +705,7 @@
 </div></details>
 <div class="workspace-timeline" id="workspaceTimeline" hidden>
 <span id="workspaceTimelineLabel">Forecast timeline · scroll horizontally</span>
-<div class="workspace-timeline-scroll" id="workspaceTimelineScroll" tabindex="0" role="region" aria-labelledby="workspaceTimelineLabel" aria-controls="plTableScroll" onscroll="onWorkspaceScroll('timeline')"><div id="workspaceTimelineWidth"></div></div>
+<input class="workspace-timeline-scroll" id="workspaceTimelineScroll" type="range" min="0" max="0" step="1" value="0" aria-label="Forecast horizontal position" aria-describedby="workspaceTimelineLabel" aria-controls="plTableScroll" oninput="onWorkspaceScroll('timeline')">
 </div>
 <div class="workspace-results" id="workspaceResults"><div class="card workspace-forecast" style="margin-top:0;" id="workspaceForecast">
           <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;">CARR, revenue &amp; contribution</div>
@@ -795,6 +795,6 @@
   </div>
 </div>
 
-<script type="module" src="./src/app.js?v=20261208-1"></script>
+<script type="module" src="./src/app.js?v=20261208-2"></script>
 </body>
 </html>

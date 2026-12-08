@@ -26,8 +26,10 @@ its width to the forecast without recreating the model or losing open periods.
 On small screens it becomes a dismissible drawer. Escape also closes it.
 
 The main area pins a collapsible summary above an independently scrolling results
-pane. A top horizontal scrollbar mirrors the forecast matrix whenever it
-overflows, and stays accessible while scrolling the results. Resize observation
+pane. A permanently visible horizontal position slider mirrors the forecast
+matrix whenever it overflows, and stays accessible while scrolling the results.
+It works with dragging and keyboard input without depending on OS scrollbar
+auto-hide preferences. Resize observation
 keeps its range in sync after sidebar, window or period changes.
 
 Expansion defaults to the same percentage as annual churn on initialization and
