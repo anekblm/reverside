@@ -25,6 +25,15 @@ information. It scrolls independently of the results. Collapsing it releases
 its width to the forecast without recreating the model or losing open periods.
 On small screens it becomes a dismissible drawer. Escape also closes it.
 
+The main area pins a collapsible summary above an independently scrolling results
+pane. A top horizontal scrollbar mirrors the forecast matrix whenever it
+overflows, and stays accessible while scrolling the results. Resize observation
+keeps its range in sync after sidebar, window or period changes.
+
+Expansion defaults to the same percentage as annual churn on initialization and
+retention reset (annual NRR 100%). It is no longer inferred from the hidden
+legacy Step 2 acquisition share or target; edits remain independent thereafter.
+
 The main area contains live summary values, the existing forecast matrix,
 read-only annual allocation outputs, cash results and conversion funnel.
 Annual allocation inputs use the original handlers and now render in the
@@ -34,5 +43,5 @@ This change does not edit the cohort, LTV/CAC, profile or cash engines.
 The baseline financial tests remain in place. Added UI tests check that
 sidebar toggles preserve the forecast and that sidebar budget edits feed the
 same annual amounts. Browser verification covers direct navigation, panel
-visibility, grouped edits, retained information, mobile layout and original
-numerical scenarios. Existing financial-model limitations still apply.
+visibility, grouped edits and retained information on desktop. Responsive
+styles are included for small screens. Existing financial-model limitations still apply.

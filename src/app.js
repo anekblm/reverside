@@ -650,6 +650,35 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
 
   function toggleWorkspaceSidebar() { setWorkspaceSidebar(!workspaceSidebarOpen); }
 
+  let workspaceScrollObserver=null;
+
+  function onWorkspaceScroll(origin) {
+    const forecast=document.getElementById('plTableScroll');
+    const timeline=document.getElementById('workspaceTimelineScroll');
+    if(!forecast||!timeline) return;
+    const source=origin==='timeline'?timeline:forecast;
+    const target=origin==='timeline'?forecast:timeline;
+    if(Math.abs(target.scrollLeft-source.scrollLeft)>0.5) target.scrollLeft=source.scrollLeft;
+  }
+
+  function refreshWorkspaceScroll() {
+    const forecast=document.getElementById('plTableScroll');
+    const timeline=document.getElementById('workspaceTimelineScroll');
+    const dock=document.getElementById('workspaceTimeline');
+    const spacer=document.getElementById('workspaceTimelineWidth');
+    if(!forecast||!timeline||!dock||!spacer) return;
+    if(window.ResizeObserver&&!workspaceScrollObserver) {
+      workspaceScrollObserver=new window.ResizeObserver(refreshWorkspaceScroll);
+      workspaceScrollObserver.observe(forecast);
+      workspaceScrollObserver.observe(document.getElementById('plTable'));
+    }
+    const range=forecast.scrollWidth-forecast.clientWidth;
+    if(!Number.isFinite(range)) return;
+    dock.hidden=range<1;
+    spacer.style.width=(timeline.clientWidth+Math.max(0,range))+'px';
+    onWorkspaceScroll('forecast');
+  }
+
   function updateWorkspaceSummary(model) {
     const fmt=currencyFormats[state.currency];
     const put=(id,value)=>{const el=document.getElementById(id);if(el) el.textContent=value;};
@@ -1134,35 +1163,10 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
   function initPLSliders() {
     const churnPct = Math.round((state.churn ?? 0.25) * 100);
 
-    // Derive default expansion from Step 2's share of revenue from new customers
-    // Back-calculate: existing base × NRR^years must reach (1 - newCustPct%) of target
-    // So NRR = (target × existingShare / revenue)^(1/years)
-    // expansion = NRR - GRR
-    // state.newCustomersPercent is stored as 0-1 decimal
-    const newCustFrac = (state.newCustomersPercent !== undefined) ? state.newCustomersPercent : 0.5;
+    // Start from a neutral annual retention scenario. Expansion remains an
+    // independent assumption once the user edits the scenario.
     const churn_ = state.churn ?? 0.25;
-    const grr_ = Math.max(0.001, 1 - churn_);
-    const years_ = Math.max(1, Math.round(state.timeframe / 12));
-
-    let expPct;
-    if (newCustFrac >= 1.0) {
-      // 100% new customers → expansion just compensates churn (NRR = 100%)
-      expPct = churnPct;
-    } else if (newCustFrac <= 0) {
-      // 0% new customers → back-calculate expansion needed to hit target
-      const nrrNeeded = state.revenue > 0
-        ? Math.pow(state.targetRevenue / state.revenue, 1 / years_)
-        : 1;
-      expPct = Math.min(80, Math.round(Math.max(0, nrrNeeded - grr_) * 100));
-    } else {
-      // Mixed — existing must cover (1 - newCustFrac) of target
-      const existingShare = 1 - newCustFrac;
-      const targetFromExisting = state.targetRevenue * existingShare;
-      const nrrNeeded = state.revenue > 0
-        ? Math.pow(targetFromExisting / state.revenue, 1 / years_)
-        : 1;
-      expPct = Math.min(80, Math.round(Math.max(0, nrrNeeded - grr_) * 100));
-    }
+    const expPct = churnPct;
 
     const slC = document.getElementById('plChurnSlider');
     const slE = document.getElementById('plExpansionSlider');
@@ -2095,6 +2099,7 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
     }
 
     el.innerHTML = html;
+    refreshWorkspaceScroll();
   }
 
 
@@ -2203,6 +2208,7 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
 // move to addEventListener inside the corresponding feature module.
 Object.assign(window, {
   toggleWorkspaceSidebar,
+  onWorkspaceScroll,
   updateCurrency,
   onStageChange,
   goToStep2,

@@ -695,12 +695,19 @@
 <button type="button" id="workspaceBackdrop" class="workspace-backdrop" onclick="toggleWorkspaceSidebar()" aria-label="Close assumptions panel" tabindex="-1"></button>
 <main class="workspace-main" id="workspaceMain">
 <div class="workspace-toolbar"><div class="workspace-title"><button type="button" id="workspaceSidebarToggle" class="icon-button" aria-controls="planWorkspaceSidebar" aria-expanded="true" onclick="toggleWorkspaceSidebar()" title="Show or hide assumptions">◧<span class="sr-only">Toggle assumptions panel</span></button><div><small>PLAN / WORKSPACE V2</small><h1>Your growth plan</h1></div></div><button type="button" class="workspace-setup-button" onclick="goToStep1()">Business setup</button></div>
-<div class="workspace-results"><div class="workspace-kpis" aria-label="Plan overview">
+<details class="workspace-overview" id="workspaceOverview" open>
+<summary>Plan overview <span class="overview-expanded">Collapse</span><span class="overview-collapsed">Expand</span></summary>
+<div class="workspace-kpis" aria-label="Plan overview">
 <div><span>Closing CARR</span><strong id="workspaceClosingCarr">—</strong><small id="workspaceTargetNote">Target-driven forecast</small></div>
 <div><span>New customers needed</span><strong id="workspaceNewCustomers">—</strong><small>Across the selected time period</small></div>
 <div><span>Recognized revenue</span><strong id="workspaceRevenue">—</strong><small>Earned across the plan</small></div>
 <div><span>S&amp;M budget</span><strong id="workspaceSpend">Choose CAC</strong><small id="workspaceSpendNote">Set an acquisition strategy</small></div>
-</div><div class="card workspace-forecast" style="margin-top:0;" id="workspaceForecast">
+</div></details>
+<div class="workspace-timeline" id="workspaceTimeline" hidden>
+<span id="workspaceTimelineLabel">Forecast timeline · scroll horizontally</span>
+<div class="workspace-timeline-scroll" id="workspaceTimelineScroll" tabindex="0" role="region" aria-labelledby="workspaceTimelineLabel" aria-controls="plTableScroll" onscroll="onWorkspaceScroll('timeline')"><div id="workspaceTimelineWidth"></div></div>
+</div>
+<div class="workspace-results" id="workspaceResults"><div class="card workspace-forecast" style="margin-top:0;" id="workspaceForecast">
           <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;">CARR, revenue &amp; contribution</div>
           <details class="workspace-forecast-help"><summary>CARR · Contracted Annual Recurring Revenue</summary><div><p id="plCarrDefinition" style="font-size:12px;color:#666;line-height:1.6;margin:0 0 0.75rem;">
             <strong>CARR = Contracted Annual Recurring Revenue</strong> — the annualized recurring value of active customer contracts.
@@ -727,7 +734,7 @@
               <button type="button" class="pl-pattern-btn" id="plMatrixToggle" aria-controls="plTable" aria-expanded="true" onclick="togglePlMatrix()">Show totals only</button>
             </div>
           </div>
-          <div style="overflow-x:auto;-webkit-overflow-scrolling:touch;">
+          <div id="plTableScroll" tabindex="0" role="region" aria-label="Forecast matrix" onscroll="onWorkspaceScroll('forecast')" style="overflow-x:auto;-webkit-overflow-scrolling:touch;">
             <div id="plTable"></div>
           </div>
         </div>
