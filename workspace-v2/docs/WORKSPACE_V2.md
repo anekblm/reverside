@@ -21,7 +21,12 @@ and classification helpers; they are not a second user-facing planning step.
 
 The sidebar contains business/targets, retention, new customer pricing and
 signing, CAC strategy, budget allocations, cash assumptions and reference
-information. It scrolls independently of the results. Collapsing it releases
+information. Four numbered sections provide the working order: Sales forecast
+(business, retention and acquisition), Sales & marketing costs (CAC strategy and
+allocation), Cash planning, then Reference & guidance (profiles and definitions).
+Pale blue, lavender, green and sand backgrounds distinguish these areas; visible
+headings and numbers keep the grouping understandable without color.
+The sidebar scrolls independently of the results. Collapsing it releases
 its width to the forecast without recreating the model or losing open periods.
 On small screens it becomes a dismissible drawer. Escape also closes it.
 

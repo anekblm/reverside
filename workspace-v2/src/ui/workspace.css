@@ -145,3 +145,14 @@ button:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid #5b
 .workspace-results:focus-visible,.workspace-timeline-scroll:focus-visible,#plTableScroll:focus-visible{outline:2px solid #5b8ee4;outline-offset:-2px}
 @media(min-width:901px) and (max-width:1200px){.workspace-overview{padding-left:20px;padding-right:20px}.workspace-timeline{padding-left:42px;padding-right:42px}}
 @media(max-width:900px){.workspace-overview{padding:8px 14px 12px}.workspace-overview .workspace-kpis{margin:0}.workspace-overview .workspace-kpis>div{padding:9px 10px}.workspace-overview .workspace-kpis strong{font-size:18px;margin-top:5px}.workspace-timeline{padding-left:29px;padding-right:29px}}
+
+/* Planning order: forecast, acquisition costs, liquidity, then reference. */
+.workspace-domain{--domain-bg:#eef5ff;--domain-line:#d8e5f6;--domain-ink:#426a9d;background:var(--domain-bg);border:1px solid var(--domain-line);border-radius:10px;padding:0 12px;margin:0 0 14px}
+.workspace-domain-costs{--domain-bg:#f5f0fc;--domain-line:#e4daf2;--domain-ink:#776096}
+.workspace-domain-cash{--domain-bg:#eef8f3;--domain-line:#d7e9df;--domain-ink:#477761}
+.workspace-domain-reference{--domain-bg:#fbf7ed;--domain-line:#eae2cc;--domain-ink:#806e43}
+.workspace-domain-title{display:flex;align-items:center;gap:8px;margin:0;padding:13px 0 11px;font-size:10px;font-weight:650;letter-spacing:.065em;text-transform:uppercase;line-height:1.5;color:var(--domain-ink)}
+.workspace-domain-title>span{display:inline-flex;align-items:center;justify-content:center;flex:0 0 19px;height:19px;border-radius:5px;background:var(--domain-line);font-size:10px;letter-spacing:0}
+.workspace-domain>.workspace-group{border-top-color:var(--domain-line)}
+.workspace-domain>.workspace-group>summary{padding-top:15px;padding-bottom:15px}
+.workspace-domain>.workspace-group>summary:after{top:15px}
