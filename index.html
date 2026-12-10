@@ -6,7 +6,7 @@
   <title>ReverSide · Workspace V2</title>
   <link rel="stylesheet" href="./src/ui/main.css">
 
-<link rel="stylesheet" href="./src/ui/workspace.css?v=20261208-2"></head>
+<link rel="stylesheet" href="./src/ui/workspace.css?v=20261210-1"></head>
 <body>
 
 
@@ -334,7 +334,9 @@
       <div class="workspace-shell" id="planWorkspaceShell">
 <aside id="planWorkspaceSidebar" class="workspace-sidebar" aria-label="Plan assumptions">
 <div class="sidebar-heading"><div><small>MODEL YOUR BUSINESS</small><h2>Assumptions</h2></div><button type="button" class="icon-button" onclick="toggleWorkspaceSidebar()" aria-label="Collapse assumptions panel">◧</button></div>
-<p class="sidebar-intro">Edit the inputs. See the plan respond.</p>
+<p class="sidebar-intro">Work from forecast to costs and cash. Use the references for guidance.</p>
+<section class="workspace-domain workspace-domain-forecast" aria-labelledby="domain-forecast-title">
+<h3 class="workspace-domain-title" id="domain-forecast-title"><span>1</span>Sales forecast</h3>
 <details class="workspace-group" id="group-business" open><summary><span>Business &amp; targets</span><small>Starting point, ambition and horizon</small></summary><div class="workspace-group-body"><div id="preRevenueNotice" class="alert alert-warning" style="display:none;">
         <strong>Pre-revenue scenario:</strong> ACV is your assumption, not an observed metric. Churn, LTV, CAC and GTM benchmarks below are planning estimates — not measured performance. All growth must come from acquiring new customers.
       </div>
@@ -479,7 +481,10 @@
               </label>
             </div>
           </details>
-          </div></details><details class="workspace-group" id="group-strategy"><summary><span>Acquisition strategy</span><small>Recommended, aggressive or custom CAC</small></summary><div class="workspace-group-body"><div class="card">
+          </div></details></section>
+<section class="workspace-domain workspace-domain-costs" aria-labelledby="domain-costs-title">
+<h3 class="workspace-domain-title" id="domain-costs-title"><span>2</span>Sales &amp; marketing costs</h3>
+<details class="workspace-group" id="group-strategy"><summary><span>Acquisition strategy</span><small>Recommended, aggressive or custom CAC</small></summary><div class="workspace-group-body"><div class="card">
         <div class="card-title">Choose your growth strategy</div>
         <div style="font-size:12px;color:#666;margin-bottom:1.25rem;">
           CAC targets use the same forecast as Unit Economics. Cards show Year 1; the annual plan shows each year's target.
@@ -553,7 +558,10 @@
                 </div>
               </div>
             </details><button onclick="resetAllocations()" style="flex:none;padding:0.3rem 0.75rem;font-size:11px;font-weight:500;color:#555;background:white;border:0.5px solid #ddd;border-radius:6px;cursor:pointer;" title="Reset to strategy defaults">Reset budget allocations</button>
-          </div></details><details class="workspace-group" id="group-cash"><summary><span>Cash &amp; payment timing</span><small>Opening balance, OpEx and collections</small></summary><div class="workspace-group-body"><div style="font-size:12px;color:#666;line-height:1.6;margin-bottom:1rem;">Schedule customer signings and S&amp;M cash payments independently. The model calculates monthly recognized revenue, collections, cash-neutral S&amp;M capacity and possible liquidity shortfalls.</div>
+          </div></details></section>
+<section class="workspace-domain workspace-domain-cash" aria-labelledby="domain-cash-title">
+<h3 class="workspace-domain-title" id="domain-cash-title"><span>3</span>Cash planning</h3>
+<details class="workspace-group" id="group-cash"><summary><span>Cash &amp; payment timing</span><small>Opening balance, OpEx and collections</small></summary><div class="workspace-group-body"><div style="font-size:12px;color:#666;line-height:1.6;margin-bottom:1rem;">Schedule customer signings and S&amp;M cash payments independently. The model calculates monthly recognized revenue, collections, cash-neutral S&amp;M capacity and possible liquidity shortfalls.</div>
           <div style="display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:1rem;align-items:end;">
             <label style="font-size:11px;display:flex;flex-direction:column;gap:5px;">Opening cash
               <input id="cashOpening" class="form-input" type="number" min="0" value="0" onchange="updateCashAssumptions()">
@@ -571,7 +579,10 @@
           <div style="font-size:11px;color:#777;margin-bottom:0.75rem;">Each year must total 100%. Allocation of cash out is independent of customer signing pattern.</div>
           <div id="quarterSMControls"></div>
           <div id="cashQuarterWarning" class="form-helper" style="display:none;color:#BA7517;"></div>
-          </div></details><details class="workspace-group" id="group-profile"><summary><span>Animal profile &amp; benchmarks</span><small>Your segment, characteristics and GTM</small></summary><div class="workspace-group-body"><div class="card">
+          </div></details></section>
+<section class="workspace-domain workspace-domain-reference" aria-labelledby="domain-reference-title">
+<h3 class="workspace-domain-title" id="domain-reference-title"><span>4</span>Reference &amp; guidance</h3>
+<details class="workspace-group" id="group-profile"><summary><span>Animal profile &amp; benchmarks</span><small>Your segment, characteristics and GTM</small></summary><div class="workspace-group-body"><div class="card">
         <div class="card-title" id="s2SituationTitle">📊 Your Current Situation (from Step 1)</div>
         <div class="metric-grid">
           <div class="metric-box"><div class="metric-label">Your Animal</div><div class="metric-value" id="s2Animal">-</div></div>
@@ -691,7 +702,8 @@
             <div class="collapsible-item"><strong>🐘 Elephants:</strong> Sales-Led Growth (SLG) — Enterprise sales, field teams, ABM. Long cycles 1–2 quarters.</div>
             <div class="collapsible-item"><strong>🐋 Whales:</strong> Founder-Led Sales — Founder involvement, strategic partnerships. Cycles 6–18 months.</div>
           </div>
-        </details></div></details><div class="sidebar-footer"><a href="https://anekblm.github.io/reverside/" target="_blank" rel="noopener">Open original version</a><span>Separate V2 experiment</span></div></aside>
+        </details></div></details></section>
+<div class="sidebar-footer"><a href="https://anekblm.github.io/reverside/" target="_blank" rel="noopener">Open original version</a><span>Separate V2 experiment</span></div></aside>
 <button type="button" id="workspaceBackdrop" class="workspace-backdrop" onclick="toggleWorkspaceSidebar()" aria-label="Close assumptions panel" tabindex="-1"></button>
 <main class="workspace-main" id="workspaceMain">
 <div class="workspace-toolbar"><div class="workspace-title"><button type="button" id="workspaceSidebarToggle" class="icon-button" aria-controls="planWorkspaceSidebar" aria-expanded="true" onclick="toggleWorkspaceSidebar()" title="Show or hide assumptions">◧<span class="sr-only">Toggle assumptions panel</span></button><div><small>PLAN / WORKSPACE V2</small><h1>Your growth plan</h1></div></div><button type="button" class="workspace-setup-button" onclick="goToStep1()">Business setup</button></div>
