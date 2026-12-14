@@ -6,7 +6,7 @@
   <title>ReverSide · Workspace V2</title>
   <link rel="stylesheet" href="./src/ui/main.css">
 
-<link rel="stylesheet" href="./src/ui/workspace.css?v=20261210-1"></head>
+<link rel="stylesheet" href="./src/ui/workspace.css?v=20261214-1"></head>
 <body>
 
 
@@ -335,8 +335,8 @@
 <aside id="planWorkspaceSidebar" class="workspace-sidebar" aria-label="Plan assumptions">
 <div class="sidebar-heading"><div><small>MODEL YOUR BUSINESS</small><h2>Assumptions</h2></div><button type="button" class="icon-button" onclick="toggleWorkspaceSidebar()" aria-label="Collapse assumptions panel">◧</button></div>
 <p class="sidebar-intro">Work from forecast to costs and cash. Use the references for guidance.</p>
-<section class="workspace-domain workspace-domain-forecast" aria-labelledby="domain-forecast-title">
-<h3 class="workspace-domain-title" id="domain-forecast-title"><span>1</span>Sales forecast</h3>
+<details class="workspace-domain workspace-domain-forecast" aria-labelledby="domain-forecast-title" open>
+<summary class="workspace-domain-title" id="domain-forecast-title"><span>1</span>Sales forecast</summary>
 <details class="workspace-group" id="group-business" open><summary><span>Business &amp; targets</span><small>Starting point, ambition and horizon</small></summary><div class="workspace-group-body"><div id="preRevenueNotice" class="alert alert-warning" style="display:none;">
         <strong>Pre-revenue scenario:</strong> ACV is your assumption, not an observed metric. Churn, LTV, CAC and GTM benchmarks below are planning estimates — not measured performance. All growth must come from acquiring new customers.
       </div>
@@ -481,9 +481,9 @@
               </label>
             </div>
           </details>
-          </div></details></section>
-<section class="workspace-domain workspace-domain-costs" aria-labelledby="domain-costs-title">
-<h3 class="workspace-domain-title" id="domain-costs-title"><span>2</span>Sales &amp; marketing costs</h3>
+          </div></details></details>
+<details class="workspace-domain workspace-domain-costs" aria-labelledby="domain-costs-title" open>
+<summary class="workspace-domain-title" id="domain-costs-title"><span>2</span>Sales &amp; marketing costs</summary>
 <details class="workspace-group" id="group-strategy"><summary><span>Acquisition strategy</span><small>Recommended, aggressive or custom CAC</small></summary><div class="workspace-group-body"><div class="card">
         <div class="card-title">Choose your growth strategy</div>
         <div style="font-size:12px;color:#666;margin-bottom:1.25rem;">
@@ -558,30 +558,35 @@
                 </div>
               </div>
             </details><button onclick="resetAllocations()" style="flex:none;padding:0.3rem 0.75rem;font-size:11px;font-weight:500;color:#555;background:white;border:0.5px solid #ddd;border-radius:6px;cursor:pointer;" title="Reset to strategy defaults">Reset budget allocations</button>
-          </div></details></section>
-<section class="workspace-domain workspace-domain-cash" aria-labelledby="domain-cash-title">
-<h3 class="workspace-domain-title" id="domain-cash-title"><span>3</span>Cash planning</h3>
-<details class="workspace-group" id="group-cash"><summary><span>Cash &amp; payment timing</span><small>Opening balance, OpEx and collections</small></summary><div class="workspace-group-body"><div style="font-size:12px;color:#666;line-height:1.6;margin-bottom:1rem;">Schedule customer signings and S&amp;M cash payments independently. The model calculates monthly recognized revenue, collections, cash-neutral S&amp;M capacity and possible liquidity shortfalls.</div>
+          </div></details></details>
+<details class="workspace-domain workspace-domain-cash" aria-labelledby="domain-cash-title" open>
+<summary class="workspace-domain-title" id="domain-cash-title"><span>3</span>Cash planning</summary>
+<details class="workspace-group" id="group-cash"><summary><span>Cash &amp; payment timing</span><small>Opening balance, OpEx and collections</small></summary><div class="workspace-group-body"><div style="font-size:12px;color:#666;line-height:1.6;margin-bottom:1rem;">These inputs feed the green Cash flow section in the forecast matrix. Start with your bank balance, add operating payments, then set when customers pay and when the S&amp;M budget is spent.</div>
           <div style="display:flex;gap:1rem;flex-wrap:wrap;margin-bottom:1rem;align-items:end;">
             <label style="font-size:11px;display:flex;flex-direction:column;gap:5px;">Opening cash
-              <input id="cashOpening" class="form-input" type="number" min="0" value="0" onchange="updateCashAssumptions()">
+              <input id="cashOpening" class="form-input" type="number" min="0" value="0" onchange="updateCashAssumptions()"><small class="workspace-field-help">Bank balance at the start of the plan. Carried forward, not repeated each year.</small>
             </label>
             <label style="font-size:11px;display:flex;flex-direction:column;gap:5px;">Other operating cash out / month
-              <input id="cashOtherOpex" class="form-input" type="number" min="0" value="0" onchange="updateCashAssumptions()">
+              <input id="cashOtherOpex" class="form-input" type="number" min="0" value="0" onchange="updateCashAssumptions()"><small class="workspace-field-help">Fixed monthly payments excluding COGS and the S&amp;M budget, so costs are not counted twice.</small>
             </label>
             <label style="font-size:11px;display:flex;flex-direction:column;gap:5px;">Collection delay
               <select id="cashCollectionLag" class="form-input" onchange="updateCashAssumptions()">
                 <option value="0">Same month</option><option value="1">1 month</option><option value="2">2 months</option><option value="3">3 months</option>
-              </select>
+              </select><small class="workspace-field-help">Months between earning revenue and collecting payment. Does not change recognized revenue.</small>
             </label>
           </div>
+          <details class="workspace-info"><summary>How cash &amp; timing works</summary><div class="collapsible-inner">
+            <p>Opening cash + customer collections − COGS − S&amp;M payments − other operating payments = closing cash.</p>
+            <p>Collections currently follow monthly recognized revenue plus the selected delay. Annual upfront billing and opening customer receivables are not modeled. A delay therefore leaves the first months without collections from the opening base too.</p>
+            <p>COGS are paid in the revenue month, using the gross margin assumption. Financing, tax and capex are excluded. Negative closing or minimum cash indicates a funding gap; it does not automatically change the growth plan.</p>
+          </div></details>
           <div style="font-size:12px;font-weight:500;margin:1rem 0 0.5rem;">Quarterly S&amp;M cash allocation</div>
-          <div style="font-size:11px;color:#777;margin-bottom:0.75rem;">Each year must total 100%. Allocation of cash out is independent of customer signing pattern.</div>
+          <div style="font-size:11px;color:#777;margin-bottom:0.75rem;">Split each year's S&amp;M budget across quarters; total must be 100%. Each quarter is spread evenly over its months. This schedules both the S&amp;M spend row and cash payments, without changing annual spend or customer signing dates.</div>
           <div id="quarterSMControls"></div>
           <div id="cashQuarterWarning" class="form-helper" style="display:none;color:#BA7517;"></div>
-          </div></details></section>
-<section class="workspace-domain workspace-domain-reference" aria-labelledby="domain-reference-title">
-<h3 class="workspace-domain-title" id="domain-reference-title"><span>4</span>Reference &amp; guidance</h3>
+          </div></details></details>
+<details class="workspace-domain workspace-domain-reference" aria-labelledby="domain-reference-title" open>
+<summary class="workspace-domain-title" id="domain-reference-title"><span>4</span>Reference &amp; guidance</summary>
 <details class="workspace-group" id="group-profile"><summary><span>Animal profile &amp; benchmarks</span><small>Your segment, characteristics and GTM</small></summary><div class="workspace-group-body"><div class="card">
         <div class="card-title" id="s2SituationTitle">📊 Your Current Situation (from Step 1)</div>
         <div class="metric-grid">
@@ -702,7 +707,7 @@
             <div class="collapsible-item"><strong>🐘 Elephants:</strong> Sales-Led Growth (SLG) — Enterprise sales, field teams, ABM. Long cycles 1–2 quarters.</div>
             <div class="collapsible-item"><strong>🐋 Whales:</strong> Founder-Led Sales — Founder involvement, strategic partnerships. Cycles 6–18 months.</div>
           </div>
-        </details></div></details></section>
+        </details></div></details></details>
 <div class="sidebar-footer"><a href="https://anekblm.github.io/reverside/" target="_blank" rel="noopener">Open original version</a><span>Separate V2 experiment</span></div></aside>
 <button type="button" id="workspaceBackdrop" class="workspace-backdrop" onclick="toggleWorkspaceSidebar()" aria-label="Close assumptions panel" tabindex="-1"></button>
 <main class="workspace-main" id="workspaceMain">
@@ -720,18 +725,18 @@
 <input class="workspace-timeline-scroll" id="workspaceTimelineScroll" type="range" min="0" max="0" step="1" value="0" aria-label="Forecast horizontal position" aria-describedby="workspaceTimelineLabel" aria-controls="plTableScroll" oninput="onWorkspaceScroll('timeline')">
 </div>
 <div class="workspace-results" id="workspaceResults"><div class="card workspace-forecast" style="margin-top:0;" id="workspaceForecast">
-          <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;">CARR, revenue &amp; contribution</div>
+          <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;">CARR, revenue, contribution &amp; cash flow</div>
           <details class="workspace-forecast-help"><summary>CARR · Contracted Annual Recurring Revenue</summary><div><p id="plCarrDefinition" style="font-size:12px;color:#666;line-height:1.6;margin:0 0 0.75rem;">
             <strong>CARR = Contracted Annual Recurring Revenue</strong> — the annualized recurring value of active customer contracts.
-            A contract worth 12,000 per year represents 12,000 in CARR and earns 1,000 in revenue per full month.
+            A contract worth 12,000 per year represents 12,000 in CARR and earns 1,000 in revenue per full month. If service starts on 1 July, it earns 6,000 that calendar year, while closing CARR is 12,000, assuming no churn or expansion. Paying upfront would change cash timing, not the earned revenue.
           </p>
           <div style="font-size:12px;color:#666;margin-bottom:1.25rem;">
-            Adjust churn and expansion to model your growth scenario. Churn uses the selected period and expansion follows the same timing. New customer phasing applies to revenue in the acquisition month. This forecast shows gross profit less sales &amp; marketing, and excludes other operating costs, financing cash flows, and working capital. It is not a cash-runway forecast.
+            Adjust churn and expansion to model your growth scenario. Churn uses the selected period and expansion follows the same timing. New customer phasing applies to revenue in the acquisition month. Contribution shows gross profit less sales &amp; marketing. The separate cash bridge also includes your other operating payments and collection delay. Financing, tax, capex, annual upfront billing and opening receivables are excluded.
             <div style="margin-top:0.5rem;font-size:11px;color:#666;line-height:1.6;">
               Expansion is entered as an annual rate. For a monthly or quarterly churn period, the model converts it to an equivalent period rate and applies it to that period’s opening CARR.
             </div>
             <div style="margin-top:0.4rem;padding:0.25rem 0.6rem;display:inline-block;background:#fafafa;border:0.5px solid #e0e0e0;border-radius:4px;font-size:11px;color:#999;">
-              S&amp;M spending is independently scheduled by quarter below
+              S&amp;M spending is scheduled by quarter in Cash &amp; payment timing
             </div>
           </div>
 
@@ -789,10 +794,10 @@
         </div>
 
         <!-- MONTHLY CASH ENGINE -->
-        <div class="card workspace-output-card" id="monthlyCashCard">
-          <div class="card-title">Cash flow<span style="font-size:11px;color:#999;font-weight:400;">— monthly engine</span></div>
+        <details class="card workspace-output-card workspace-cash-audit" id="monthlyCashCard">
+          <summary class="card-title">Cash flow · supporting detail</summary>
           <div id="cashFlowPanel" style="margin-top:1rem;"></div>
-        </div>
+        </details>
 
         <!-- CONVERSION WATERFALL -->
         <div class="card">
@@ -807,6 +812,6 @@
   </div>
 </div>
 
-<script type="module" src="./src/app.js?v=20261208-2"></script>
+<script type="module" src="./src/app.js?v=20261214-1"></script>
 </body>
 </html>
