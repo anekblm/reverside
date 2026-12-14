@@ -52,3 +52,35 @@ sidebar toggles preserve the forecast and that sidebar budget edits feed the
 same annual amounts. Browser verification covers direct navigation, panel
 visibility, grouped edits and retained information on desktop. Responsive
 styles are included for small screens. Existing financial-model limitations still apply.
+
+
+## Integrated cash bridge and collapsible planning areas
+
+All four colored sidebar areas now use native details/summary controls. Closing
+an area keeps its nested sections, values and scenario intact. The matrix uses
+matching pale section backgrounds with a shared CSS subgrid, preserving column
+alignment and the existing backgrounds of every value cell.
+
+Cash flow is shown after contribution/S&M and before efficiency, using the same
+visible periods as CARR. It has its own persistent collapse control and is
+available without a selected strategy, with an explicit note that S&M is then
+zero. The eight rows are opening cash, collections, COGS payments, S&M payments,
+other operating payments, net operating cash flow, closing cash and minimum
+monthly cash in the period. Flows sum the monthly ledger; boundary balances and
+minimum cash do not sum. Full-year/period CARR display modes do not scale cash.
+The former standalone readout is retained as collapsed supporting detail.
+
+Revenue recognition remains separate from payment timing. For example, a 12,000
+annual subscription starting on 1 July earns 6,000 by year-end and has 12,000
+closing CARR, absent retention changes. An upfront payment would not accelerate
+that earned revenue. This cash model currently assumes monthly invoicing plus
+whole-month collection delay. Annual upfront billing, opening receivables,
+financing, tax and capex remain excluded; no billing engine was added here.
+
+Sidebar explanations describe opening cash (entered once), other operating
+payments (excluding COGS/S&M), collection delay and quarterly S&M scheduling.
+Quarter shares are now staged as drafts until they total 100%, preventing
+partial edits from corrupting subsequent forecast recalculations. The engine's
+financial calculations are unchanged. Integration tests check all cash rows in
+year, quarter and month views, minimum cash despite positive year-end cash,
+independence from CARR scaling, and staged quarterly payment edits.

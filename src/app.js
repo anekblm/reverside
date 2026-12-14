@@ -613,6 +613,7 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
   // ── STEP 3 STATE ──────────────────────────────────────────────
   let yearSplit = [];
   let yearAllocs = {};
+  let quarterSMDrafts = {}; // Partial edits must not enter the forecast until the year totals 100%.
   let quarterSMShares = {}; // % of S&M cash out assigned to each quarter (independent of signing)
   let plChurn = null;     // P&L churn override (null = use state.churn)
   let plExpansion = null; // P&L expansion rate (null = same as churn → NRR 100%)
@@ -626,7 +627,7 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
   let plNewCustomerRetention = true;
   let plExistingPhase = 100;
   const plExpandedCohorts = new Set();
-  const plExpandedMetrics = new Set();
+  const plExpandedMetrics = new Set(['cash']);
   let plCarrView = 'fullYear';
   let plMatrixExpanded = true;
   let plMonthsAndYears = false;
@@ -1595,22 +1596,29 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
       quarterSMShares[year] = Array.from({ length: active }, (_, q) =>
         base + (q === active - 1 ? 100 - active * base : 0));
     }
+    if(quarterSMDrafts[year]?.length!==active) delete quarterSMDrafts[year];
     return quarterSMShares[year];
   }
 
   function updateCashAssumptions() { updateStep3Display(); }
 
   function updateQuarterSM(year, quarter, value) {
-    quarterSharesForYear(year)[quarter] = Number(value);
-    const shares = quarterSharesForYear(year);
+    const committed=quarterSharesForYear(year);
+    if(!Number.isInteger(quarter)||quarter<0||quarter>=committed.length) return;
+    const shares=quarterSMDrafts[year]??(quarterSMDrafts[year]=[...committed]);
+    shares[quarter]=Number(value);
     const total = shares.reduce((a, b) => a + b, 0);
     const warning = document.getElementById('cashQuarterWarning');
-    const valid = shares.every(n => Number.isFinite(n) && n >= 0) && Math.abs(total - 100) < 0.000001;
+    const valid = shares.every(n => Number.isFinite(n) && n >= 0 && n <= 100) && Math.abs(total - 100) < 0.000001;
     if (warning) {
       warning.style.display = valid ? 'none' : 'block';
       warning.textContent = valid ? '' : 'Year ' + (year+1) + ': quarterly S&M shares must total 100% (currently ' + total + '%). Adjust another quarter to continue.';
     }
-    if (valid) updateStep3Display();
+    if(valid) {
+      quarterSMShares[year]=[...shares];
+      delete quarterSMDrafts[year];
+      updateStep3Display();
+    }
   }
 
   function renderMonthlyCashControls(model, fmt) {
@@ -1618,7 +1626,8 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
     const cashPanel = document.getElementById('cashFlowPanel');
     if (!control || !cashPanel) return;
     control.innerHTML = model.years.map((year, y) => {
-      const shares = quarterSharesForYear(y);
+      const committed=quarterSharesForYear(y);
+      const shares=quarterSMDrafts[y]??committed;
       return '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0;">'
         + '<strong style="font-size:11px;">Year ' + (y + 1) + ' · S&M ' + fmt(model.annualSM[y]) + '</strong>'
         + shares.map((pct, q) => '<label style="font-size:11px;">Q' + (q+1)
@@ -1880,6 +1889,13 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
       });
     };
 
+    const beginSection=(area,title)=>{
+      html+='<div class="pl-matrix-section pl-matrix-section-'+area+'">';
+      if(title) html+='<div class="pl-section-source">'+title+'</div>';
+    };
+    const endSection=()=>{html+='</div>';};
+
+    beginSection('forecast','1 · Sales forecast');
     totalRow('Opening CARR','startARR');
     if(!plMatrixExpanded){
       cohortARRRow('New CARR','acquired','NewARR',{noteKey:'NewCustomers',indent:false});
@@ -1974,6 +1990,8 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
     const cacForPeriod=period=>selectedStrategy&&period.newCustomers>0
       ? period.smPaid/period.newCustomers : null;
 
+    endSection();
+    beginSection('costs','2 · Sales & marketing costs');
     if(metricsHeading('unit','Unit Economics')){
       html+='<div class="pl-matrix-note" style="grid-column:1/-1;font-size:10px;color:#999;">'+
         'LTV uses entry ACV and cohort churn, without future expansion. Recommended CAC also follows the profile payback guideline.'+
@@ -2050,6 +2068,45 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
       </div>`;
     }
 
+    endSection();
+    beginSection('cash','3 · Cash planning');
+    if(metricsHeading('cash','Cash flow')) {
+      html+='<div class="pl-matrix-note pl-cash-intro">'+
+        'From Cash &amp; payment timing in the sidebar. Opening cash + collections − payments = closing cash. '+
+        'Flows sum across months; opening and closing balances are measured at period boundaries. '+
+        'Cash values are actual period amounts in both CARR display modes.'+
+        '<details class="pl-cash-help"><summary>How cash &amp; timing works</summary>'+
+        'Customer collections = monthly recognized revenue, shifted by Collection delay. '+
+        'COGS = recognized revenue × (1 − gross margin), paid in the same month. '+
+        'S&amp;M uses the annual budget and quarterly payment allocation; each quarter is spread evenly over its months. '+
+        'Other operating payments repeat each month. Opening cash is entered once and carried forward. '+
+        'Monthly invoicing is assumed: annual upfront billing, opening receivables, financing, tax and capex are excluded. '+
+        'Collection delay affects cash only; it does not move recognized revenue.</details></div>';
+      if(!selectedStrategy) html+='<div class="pl-matrix-note pl-cash-warning">S&amp;M payments are zero until you choose an acquisition strategy.</div>';
+      if(model.months.every(m=>m.otherOpexPaid===0)) html+='<div class="pl-matrix-note pl-cash-warning">Other operating payments are zero. Add fixed costs for a complete operating cash view.</div>';
+      if(model.months[0].cashCollected===0&&Number(document.getElementById('cashCollectionLag')?.value)>0)
+        html+='<div class="pl-matrix-note pl-cash-warning">Opening receivables are not included: collection delay also delays collections from the opening customer base.</div>';
+      const cashRow=(name,key,{sign=1,bold=false,minimum=false}={})=>{
+        html+='<div class="pl-cash-row" data-cash-row="'+key+'">'+label(name,false,bold);
+        for(let y=0;y<years;y++) html+=eachPeriod(y,(period,kind)=>{
+          const value=minimum?Math.min(period.startCash,...model.months.slice(period.startMonth-1,period.endMonth).map(m=>m.endCash)):period[key]*sign;
+          return periodCell(value===0?0:value,kind,{bold,color:value<0?'#C34242':bold?'#2F6B51':'#555'});
+        });
+        html+='</div>';
+      };
+      cashRow('Opening cash','startCash');
+      cashRow('Customer collections','cashCollected');
+      cashRow('− Delivery costs (COGS)','cogsPaid',{sign:-1});
+      cashRow('− S&M cash payments','smPaid',{sign:-1});
+      cashRow('− Other operating payments','otherOpexPaid',{sign:-1});
+      cashRow('Net operating cash flow','opCF',{bold:true});
+      cashRow('Closing cash','endCash',{bold:true});
+      cashRow('Lowest cash in period','minimumCash',{minimum:true});
+      html+='<div class="pl-matrix-note pl-cash-footer">Peak additional liquidity required across the plan: <strong>'+fmt(Math.round(model.summary.additionalLiquidityRequired))+'</strong>. '+
+        'Based on the lowest monthly cash balance, before financing. Minimum cash is not summed across periods.</div>';
+    }
+    endSection();
+    beginSection('costs','2 · Sales & marketing costs · Efficiency');
     if(metricsHeading('efficiency','S&M Efficiency')){
       html+='<div class="pl-matrix-note" style="grid-column:1/-1;font-size:10px;color:#999;">'+
         'Magic Number = change in annualized CARR × gross margin ÷ S&M spend in the column. '+
@@ -2079,6 +2136,7 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
       }
     }
 
+    endSection();
     html+='</div>';
 
     if(plMatrixExpanded){
@@ -2187,7 +2245,7 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
   }
 
   function togglePlMetrics(key) {
-    if(!['unit','efficiency'].includes(key)) return;
+    if(!['unit','cash','efficiency'].includes(key)) return;
     if(plExpandedMetrics.has(key)) plExpandedMetrics.delete(key);
     else plExpandedMetrics.add(key);
     renderPL(window._latestMonthlyPlan,currencyFormats[state.currency]);
