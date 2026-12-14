@@ -1,7 +1,7 @@
 import { animals, animalForACV, targetDefaults, toEUR, currencyFormats, paybackBenchmarks, cacRatios, growthMultipliers, growthMaxMonths, budgetDefaults, funnels } from "./domain/saas-profiles.js";
 import { annualGrossProfitLtv, cohortLifetimeGrossProfit, cacLimits } from "./engine/unit-economics.js";
-import { forecastSaaS, churnPeriodRates, PLAN_GRANULARITIES, SIGNING_PATTERNS } from "./engine/cohort-budget.js";
-import { renderCashPanel } from "./features/plan/cash-panel.js";
+import { forecastSaaS, churnPeriodRates, PLAN_GRANULARITIES, SIGNING_PATTERNS } from "./engine/cohort-budget.js?v=20261214-billing-1";
+import { renderCashPanel } from "./features/plan/cash-panel.js?v=20261214-billing-1";
 
 
 
@@ -1635,6 +1635,10 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
           + '" onchange="updateQuarterSM(' + y + ',' + q + ',this.value)" style="width:58px;padding:5px;border:1px solid #ddd;border-radius:5px;">%</label>').join('')
         + '</div>';
     }).join('');
+    const openingRenewals=document.getElementById('cashOpeningRenewalField');
+    if(openingRenewals) openingRenewals.hidden=model.billingMode!=='annual_upfront';
+    const billingNote=document.getElementById('cashBillingNote');
+    if(billingNote) billingNote.textContent=model.assumptions.collections;
     cashPanel.innerHTML = renderCashPanel(model, fmt);
   }
 
@@ -1667,6 +1671,9 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
       openingCash: Number(document.getElementById('cashOpening')?.value || 0),
       otherOpexMonthly: Number(document.getElementById('cashOtherOpex')?.value || 0),
       collectionLagMonths: Number(document.getElementById('cashCollectionLag')?.value || 0),
+      billingMode:document.getElementById('cashBillingMode')?.value||'monthly',
+      openingRenewalMonth:['spread','',undefined].includes(document.getElementById('cashOpeningRenewal')?.value)
+        ? null:Number(document.getElementById('cashOpeningRenewal').value),
     };
     // CARR and customer cohorts do not depend on acquisition cost. Derive CAC
     // limits from that forecast, then price the same plan before rendering cash.
@@ -2075,17 +2082,19 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
         'From Cash &amp; payment timing in the sidebar. Opening cash + collections − payments = closing cash. '+
         'Flows sum across months; opening and closing balances are measured at period boundaries. '+
         'Cash values are actual period amounts in both CARR display modes.'+
+        '<span class="pl-cash-billing" style="display:block;font-weight:600;">Billing: '+(model.billingMode==='annual_upfront'?'Annual upfront':'Monthly')+'</span>'+
         '<details class="pl-cash-help"><summary>How cash &amp; timing works</summary>'+
-        'Customer collections = monthly recognized revenue, shifted by Collection delay. '+
+        model.assumptions.collections+' '+
+        (model.billingMode==='annual_upfront'?model.assumptions.openingRenewals+' '+model.assumptions.annualBilling+' ':'')+
         'COGS = recognized revenue × (1 − gross margin), paid in the same month. '+
         'S&amp;M uses the annual budget and quarterly payment allocation; each quarter is spread evenly over its months. '+
         'Other operating payments repeat each month. Opening cash is entered once and carried forward. '+
-        'Monthly invoicing is assumed: annual upfront billing, opening receivables, financing, tax and capex are excluded. '+
+        'Opening receivables, financing, tax and capex are excluded. Payments collected before the plan belong in Opening cash. '+
         'Collection delay affects cash only; it does not move recognized revenue.</details></div>';
       if(!selectedStrategy) html+='<div class="pl-matrix-note pl-cash-warning">S&amp;M payments are zero until you choose an acquisition strategy.</div>';
       if(model.months.every(m=>m.otherOpexPaid===0)) html+='<div class="pl-matrix-note pl-cash-warning">Other operating payments are zero. Add fixed costs for a complete operating cash view.</div>';
       if(model.months[0].cashCollected===0&&Number(document.getElementById('cashCollectionLag')?.value)>0)
-        html+='<div class="pl-matrix-note pl-cash-warning">Opening receivables are not included: collection delay also delays collections from the opening customer base.</div>';
+        html+='<div class="pl-matrix-note pl-cash-warning">Opening receivables are not included: payments due from invoices issued before the plan are not collected.</div>';
       const cashRow=(name,key,{sign=1,bold=false,minimum=false}={})=>{
         html+='<div class="pl-cash-row" data-cash-row="'+key+'">'+label(name,false,bold);
         for(let y=0;y<years;y++) html+=eachPeriod(y,(period,kind)=>{

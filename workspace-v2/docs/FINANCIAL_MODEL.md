@@ -25,8 +25,9 @@ period-based inputs remain available to callers of the forecast engine.
   no opening ARR, the matrix displays a dash.
 - **Recognized Revenue:** revenue earned during the displayed accounting period,
   after applying the relevant cohort timing rules to the monthly run rate.
-- **Cash collections:** the monthly invoices actually collected at the specified
-  delay. No annual-upfront billing is implemented in this iteration.
+- **Cash collections:** customer invoices collected at the specified delay.
+  Billing can be monthly (default) or annual upfront; billing does not change
+  recognized revenue, CARR, customer needs or acquisition costs.
 - All money uses one selected currency (FX conversion happens outside the engine).
 
 ## Independent controls
@@ -194,10 +195,20 @@ feasible range depending on actual months.
   and the shared revenue effect of retention changes remain separate controls.
 - COGS cash proxy = recognized revenue × (1 − gross margin), paid in the
   same month. Other OPEX cash payments are a separately entered monthly value.
-- Monthly cash collection = monthly earned subscription revenue shifted by
-  whole-month collection delay. Opening receivables, prepayments, taxes,
-  deferred revenue, capital spending, financing and annual-upfront billing
-  are **not modeled** here.
+- Cash collection = scheduled invoices shifted by whole-month collection delay.
+  Monthly billing invoices recognized revenue each month. Annual upfront billing
+  invoices new CARR at acquisition and the surviving cohort's opening CARR at
+  each 12-month anniversary. Invoices cover a full year even when the displayed
+  horizon ends earlier. First-month revenue phasing does not discount invoices.
+- Opening customers' annual renewals default to an even spread over 12 months
+  (`startARR / 12` each month), or a user-selected month 0..11 repeated yearly.
+  The renewal base includes only customers present at the original plan start;
+  new cohorts keep their own anniversaries when they become A in later years.
+- Annual contracts are assumed non-refundable in-term, with expansion changes
+  billed at renewal. Billing does not move churn/expansion or earned revenue.
+  Mid-term invoice adjustments, refunds, discounts, mixed billing, opening
+  receivables, deferred-revenue balances, tax, capex and financing are excluded.
+  Payments collected before the plan belong in opening cash, not new receipts.
 - Operating cashflow = collected cash − COGS paid − other cash OPEX − S&M cash
   paid. S&M cash is independently allocatable across quarters.
 
@@ -302,7 +313,18 @@ than reusing an old budget or silently assuming free acquisition.
   source cohorts, phasing feasibility, all three budget levels, front/even/back,
   6/12/24 month plans, cash lag, and S&M timing.
 
-**Not yet complete:** production-level billing calendar, annual prepaid cash
-logic, mixed billing, accurate contract-level churn constraints, storing a
+**Not yet complete:** contract-level billing dates, mid-term invoice adjustments
+and refunds, mixed billing, contract-level churn constraints, storing a
 frozen approved baseline for TRACK, and a real-browser end-to-end acceptance
 suite. These are separate from the now-reconciled first-invoice monthly model.
+
+
+### Billing verification
+
+`tests/billing-cash.test.mjs` independently checks a July acquisition, anniversary
+renewals, full prepayment at a horizon boundary, invoice-to-cash collection delay,
+opening-customer renewal schedules, retention/expansion at renewal, first-month
+service phasing, validation, and period aggregation through a five-year horizon.
+UI integration tests check the selector, opening-renewal visibility, live cash
+rows, audit view and reversal to monthly billing. CARR, recognized revenue, CAC,
+customer solve and costs are compared across both billing modes.

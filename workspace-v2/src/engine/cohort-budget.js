@@ -425,7 +425,7 @@ export function buildRevenueBridge(monthly, view = "quarter") {
         originalExpansionThisMonth:first.originalRevenueBridge.originalExpansionThisMonth,
       } : {}),
       signedMRR:flow("newARR")/12,closingMRR:last.endARR/12,
-      cashCollected:flow("cashCollected"),cogsPaid:flow("cogsPaid"),
+      invoicedAmount:sum(slice.map(m=>m.invoicedAmount??m.recognizedRevenue)),cashCollected:flow("cashCollected"),cogsPaid:flow("cogsPaid"),
       smPaid:flow("smPaid"),otherOpexPaid:flow("otherOpexPaid"),
       grossProfit:flow("grossProfit"),
       operatingContribution:flow("operatingContribution"),
@@ -452,6 +452,23 @@ export function buildRevenueBridge(monthly, view = "quarter") {
   return output;
 }
 
+function customerInvoiceSchedule(monthly,billingMode,openingRenewalMonth) {
+  if(billingMode==='monthly') return monthly.map(month=>month.recognizedRevenue);
+  return monthly.map(month=>sum(month.cohortFlows.map(cohort=>{
+    if(cohort.firstInvoiceMonth<0) {
+      // Opening contracts have unknown historical start dates. The user can
+      // spread their renewal anniversaries evenly, or select a renewal month.
+      if(openingRenewalMonth===null) return cohort.startARR/12;
+      return month.index%12===openingRenewalMonth?cohort.startARR:0;
+    }
+    const age=month.index-cohort.firstInvoiceMonth;
+    if(age===0) return cohort.newARR;
+    // Invoice the active contract run rate at the start of its anniversary
+    // month. No additional invoices or refunds are booked during the term.
+    return age%12===0?cohort.startARR:0;
+  })));
+}
+
 /**
  * Full monthly SaaS plan. Budget level changes input assumptions; view level
  * only re-groups the SAME saved monthly cohort ledger.
@@ -460,6 +477,8 @@ export function buildRevenueBridge(monthly, view = "quarter") {
  * Otherwise phasePercent/phaseByPeriod apply to the acquisition budget period.
  * existingRetention allocates start-of-year cohorts' annual changes over 12 months
  * and sets the fraction of each change earned in its first month.
+ * billingMode is monthly (default) or annual_upfront; it changes invoices and
+ * collections only. openingRenewalMonth is null (spread) or 0..11.
  */
 export function forecastSaaS(input) {
   const months=finite(input.months,"months",1);
@@ -483,6 +502,12 @@ export function forecastSaaS(input) {
   const grossMargin=finite(input.grossMargin,"grossMargin");
   if(annualChurn>=1||grossMargin>1||1-annualChurn+annualExpansionComp<=0)
     throw new RangeError("Churn, NRR or margin outside valid range");
+  const billingMode=input.billingMode??'monthly';
+  if(!['monthly','annual_upfront'].includes(billingMode))
+    throw new RangeError('Billing mode must be monthly or annual_upfront');
+  const openingRenewalMonth=input.openingRenewalMonth??null;
+  if(openingRenewalMonth!==null&&(!Number.isInteger(openingRenewalMonth)||openingRenewalMonth<0||openingRenewalMonth>11))
+    throw new RangeError('Opening renewal month must be null (spread evenly), or an integer from 0 to 11');
   const collectionLagMonths=finite(input.collectionLagMonths??0,"collectionLagMonths");
   if(!Number.isInteger(collectionLagMonths)||collectionLagMonths>12)
     throw new RangeError("Collection lag must be whole months from 0 to 12");
@@ -592,19 +617,21 @@ export function forecastSaaS(input) {
     return shares.map(s=>annualSM[y]*s/100);
   });
 
+  const invoiceAmounts=customerInvoiceSchedule(monthly,billingMode,openingRenewalMonth);
   let cash=openingCash;
   monthly.forEach((m,i)=>{
     const first=12*m.year+3*m.quarter;
     const active=Math.min(3,months-first);
     const smPaid=quarterSM[m.year][m.quarter]/active;
-    const cashCollected=i>=collectionLagMonths?monthly[i-collectionLagMonths].recognizedRevenue:0;
+    const invoicedAmount=invoiceAmounts[i];
+    const cashCollected=i>=collectionLagMonths?invoiceAmounts[i-collectionLagMonths]:0;
     const cogsPaid=m.recognizedRevenue*(1-grossMargin);
     const grossProfit=m.recognizedRevenue*grossMargin;
     const cashNeutralSMCapacity=cashCollected-cogsPaid-otherOpexMonthly;
     const opCF=cashNeutralSMCapacity-smPaid;
     const startCash=cash;
     cash+=opCF;
-    Object.assign(m,{smPaid,cashCollected,cogsPaid,grossProfit,
+    Object.assign(m,{invoicedAmount,smPaid,cashCollected,cogsPaid,grossProfit,
       operatingContribution:grossProfit-smPaid,
       otherOpexPaid:otherOpexMonthly,cashNeutralSMCapacity,opCF,startCash,endCash:cash});
   });
@@ -617,7 +644,7 @@ export function forecastSaaS(input) {
     newCustomersNeeded,endingARR:monthly.at(-1).endARR,
     endingCash:cash,minimumCash,additionalLiquidityRequired:Math.max(0,-minimumCash),
     totalRecognizedRevenue:total("recognizedRevenue"),
-    totalCashCollected:total("cashCollected"),totalSM:total("smPaid"),
+    totalInvoiced:total("invoicedAmount"),totalCashCollected:total("cashCollected"),totalSM:total("smPaid"),
     totalOpCF:total("opCF"),cashNeutralSMCapacity:total("cashNeutralSMCapacity"),
     monthsWithNegativeOpCF:monthly.filter(m=>m.opCF<0).length,
     annualizedNewARR:total("newARR"),
@@ -625,6 +652,7 @@ export function forecastSaaS(input) {
   };
   return{
     months:monthly,monthlyBridge,quarters,years,summary,
+    billingMode,openingRenewalMonth,collectionLagMonths,
     annualCustomers,annualCAC,annualSM,quarterSM,
     signingPattern:input.signingPattern||"EVEN",
     monthlySigningPattern:input.monthlySigningPattern||"EVEN",
@@ -633,7 +661,7 @@ export function forecastSaaS(input) {
     periodCount:periodTotals.length,
     manualBudget:input.newARRByPeriod!=null,
     assumptions:{
-      subscription:"Monthly SaaS: customer starts at first invoicing month.",
+      subscription:"Monthly service recognition, independent of monthly or annual billing.",
       acquisition:"New Contracted ARR enters signed cohorts immediately.",
       phasing:firstMonthPhase!=null
         ? "First-month phasing is applied once to signed CARR / 12. Full recurring revenue starts the following month."
@@ -645,8 +673,14 @@ export function forecastSaaS(input) {
           :retention?"New cohorts start churn and expansion in the next churn period."
             :"New cohorts start churn and expansion in the next budget period.",
       costs:"COGS paid in revenue month; other operating outflows entered separately.",
-      collections:"Monthly invoices, whole-month collection delay; no opening receivables.",
-      cash:"No annual upfront billing, financing, tax or capex in this PLAN version.",
+      collections:billingMode==='monthly'
+        ? 'Monthly invoices equal recognized revenue. Collection delay shifts invoice payments, not earned revenue.'
+        : 'Annual contracts are invoiced in full at acquisition and every 12 months thereafter. Collection delay applies to these invoices.',
+      openingRenewals:openingRenewalMonth===null
+        ? 'Opening customers renew evenly across the 12 months of each plan year.'
+        : 'Opening customers renew in month '+(openingRenewalMonth+1)+' of each plan year.',
+      annualBilling:'Renewals use active CARR at the start of the anniversary month. No mid-term refunds or extra expansion invoices; changes affect the next renewal. First-month revenue phasing does not discount the annual invoice.',
+      cash:'Opening receivables, financing, tax and capex are not included. Payments collected before the plan belong in opening cash, not new collections.',
     },
   };
 }

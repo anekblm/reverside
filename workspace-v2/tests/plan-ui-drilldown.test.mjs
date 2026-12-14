@@ -949,3 +949,38 @@ test('incomplete quarterly payment edits stay outside the forecast until they to
   close(win._latestMonthlyPlan.summary.totalSM,old.summary.totalSM);
   assert.equal(node('cashQuarterWarning').textContent,'');
 });
+
+
+test('billing choice feeds the integrated cash bridge and audit without changing forecast, CAC or costs',()=>{
+  const {app,node,win}=createApp(24);
+  app.selectStrategy('efficient');
+  const monthly=win._latestMonthlyPlan;
+  const rec=node('stratEffCAC').textContent;
+  const spend=node('workspaceSpend').textContent;
+  const recognized=node('workspaceRevenue').textContent;
+  node('cashBillingMode').value='annual_upfront';
+  app.updateCashAssumptions();
+  const annual=win._latestMonthlyPlan;
+  assert.equal(annual.billingMode,'annual_upfront');
+  assert.equal(node('cashOpeningRenewalField').hidden,false);
+  assert.equal(node('stratEffCAC').textContent,rec);
+  assert.equal(node('workspaceSpend').textContent,spend);
+  assert.equal(node('workspaceRevenue').textContent,recognized);
+  assert.deepEqual(annual.months.map(m=>m.recognizedRevenue),monthly.months.map(m=>m.recognizedRevenue));
+  assert.deepEqual(annual.months.map(m=>m.endARR),monthly.months.map(m=>m.endARR));
+  assert.notDeepEqual(annual.months.map(m=>m.cashCollected),monthly.months.map(m=>m.cashCollected));
+  assert.deepEqual(cashCells(node,'cashCollected'),annual.years.map(p=>currencyFormats.SEK(Math.round(p.cashCollected))));
+  assert.match(node('plTable').innerHTML,/Billing: Annual upfront/);
+  assert.match(node('cashFlowPanel').innerHTML,/Billing: Annual upfront/);
+  assert.match(node('cashBillingNote').textContent,/12 months/);
+  node('cashOpeningRenewal').value='6';
+  app.updateCashAssumptions();
+  const july=win._latestMonthlyPlan;
+  assert.equal(july.openingRenewalMonth,6);
+  assert.notDeepEqual(july.months.map(m=>m.cashCollected),annual.months.map(m=>m.cashCollected));
+  node('cashBillingMode').value='monthly';
+  app.updateCashAssumptions();
+  assert.equal(node('cashOpeningRenewalField').hidden,true);
+  assert.deepEqual(win._latestMonthlyPlan.months.map(m=>m.cashCollected),monthly.months.map(m=>m.cashCollected));
+  assert.equal(node('workspaceRevenue').textContent,recognized);
+});

@@ -13,6 +13,7 @@ export function renderCashPanel(forecast, format) {
   const quarterRows = forecast.quarters.map(q => `
     <tr>
       <td style="padding:8px;border-bottom:1px solid #e5e7eb;">Y${q.year + 1} Q${q.quarter + 1}</td>
+      ${amountCell(q.invoicedAmount,format)}
       ${amountCell(q.cashCollected,format)}
       ${amountCell(-q.smPaid,format)}
       ${amountCell(q.opCF,format,true)}
@@ -23,6 +24,7 @@ export function renderCashPanel(forecast, format) {
       <td style="padding:7px;border-bottom:1px solid #eee;">M${m.month}</td>
       ${amountCell(m.endARR,format)}
       ${amountCell(m.recognizedRevenue,format)}
+      ${amountCell(m.invoicedAmount,format)}
       ${amountCell(m.cashCollected,format)}
       ${amountCell(-m.smPaid,format)}
       ${amountCell(m.opCF,format,true)}
@@ -45,7 +47,7 @@ export function renderCashPanel(forecast, format) {
     </div>
     <div style="overflow-x:auto;">
       <table style="width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap;">
-        <thead><tr><th align="left">Quarter</th><th align="right">Cash in</th><th align="right">S&M out</th><th align="right">OpCF</th><th align="right">Closing cash</th></tr></thead>
+        <thead><tr><th align="left">Quarter</th><th align="right">Invoiced</th><th align="right">Cash in</th><th align="right">S&M out</th><th align="right">OpCF</th><th align="right">Closing cash</th></tr></thead>
         <tbody>${quarterRows}</tbody>
       </table>
     </div>
@@ -53,13 +55,15 @@ export function renderCashPanel(forecast, format) {
       <summary style="cursor:pointer;font-size:12px;">View monthly cash flow and ARR reconciliation</summary>
       <div style="overflow-x:auto;margin-top:10px;">
         <table style="width:100%;border-collapse:collapse;font-size:11px;white-space:nowrap;">
-          <thead><tr><th align="left">Month</th><th align="right">End ARR</th><th align="right">Revenue</th><th align="right">Cash in</th><th align="right">S&M out</th><th align="right">OpCF</th><th align="right">Cash</th></tr></thead>
+          <thead><tr><th align="left">Month</th><th align="right">End ARR</th><th align="right">Revenue</th><th align="right">Invoiced</th><th align="right">Cash in</th><th align="right">S&M out</th><th align="right">OpCF</th><th align="right">Cash</th></tr></thead>
           <tbody>${monthRows}</tbody>
         </table>
       </div>
     </details>
     <div class="form-helper" style="margin-top:12px;line-height:1.6;">
-      Collections follow forecast recognized revenue and are shifted by the selected number of months.
+      <strong>Billing: ${forecast.billingMode==='annual_upfront'?'Annual upfront':'Monthly'}.</strong>
+      ${forecast.assumptions.collections}
+      ${forecast.billingMode==='annual_upfront'?forecast.assumptions.openingRenewals+' '+forecast.assumptions.annualBilling:''}
       COGS are paid in the month of revenue. Opening receivables, financing, taxes and capex
       are not included. ARR is an annualized stock and is <strong>not cash in</strong>.
       Operating cash flow is an estimate until all operating payments are included.
