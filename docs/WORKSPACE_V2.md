@@ -46,7 +46,8 @@ read-only annual allocation outputs, cash results and conversion funnel.
 Annual allocation inputs use the original handlers and now render in the
 sidebar; the annual result table has no editable inputs.
 
-This change does not edit the cohort, LTV/CAC, profile or cash engines.
+The layout preserves cohort, LTV/CAC and profile calculations. The billing
+extension below changes invoice scheduling and cash collections only.
 The baseline financial tests remain in place. Added UI tests check that
 sidebar toggles preserve the forecast and that sidebar budget edits feed the
 same annual amounts. Browser verification covers direct navigation, panel
@@ -73,14 +74,39 @@ The former standalone readout is retained as collapsed supporting detail.
 Revenue recognition remains separate from payment timing. For example, a 12,000
 annual subscription starting on 1 July earns 6,000 by year-end and has 12,000
 closing CARR, absent retention changes. An upfront payment would not accelerate
-that earned revenue. This cash model currently assumes monthly invoicing plus
-whole-month collection delay. Annual upfront billing, opening receivables,
-financing, tax and capex remain excluded; no billing engine was added here.
+that earned revenue. The billing selector now supports monthly and annual
+upfront invoices plus whole-month collection delay. Opening receivables,
+financing, tax and capex remain excluded.
 
 Sidebar explanations describe opening cash (entered once), other operating
 payments (excluding COGS/S&M), collection delay and quarterly S&M scheduling.
 Quarter shares are now staged as drafts until they total 100%, preventing
-partial edits from corrupting subsequent forecast recalculations. The engine's
-financial calculations are unchanged. Integration tests check all cash rows in
+partial edits from corrupting subsequent forecast recalculations. Cohort and
+revenue calculations are unchanged. Integration tests check all cash rows in
 year, quarter and month views, minimum cash despite positive year-end cash,
 independence from CARR scaling, and staged quarterly payment edits.
+
+
+## Monthly or annual upfront billing
+
+Cash & payment timing now has a Customer billing selector. Monthly billing is
+the default and preserves previous calculations. Annual upfront payment bills
+a full year of new CARR at acquisition and active opening CARR at each cohort's
+12-month anniversary. Churn, expansion, first-month revenue phasing, customer
+needs, CARR and recognized revenue are identical under both billing choices.
+No first-month discount, mid-term refund or extra expansion invoice is assumed;
+retention/pricing changes affect the next renewal's invoice.
+
+For customers already present at the original plan start, renewal timing must
+be assumed: the default spreads renewals evenly over 12 months, or the user
+can select a renewal month repeated each year. This does not reset anniversaries
+for new customers when they join the opening A cohort in subsequent years.
+Cash received before the plan belongs in Opening cash. Opening receivables and
+prior-period invoices awaiting payment are not included.
+
+Collection delay shifts invoice payments in both modes. Same month gives
+immediate prepayment; longer terms intentionally delay the annual receipt too.
+`invoicedAmount` is stored monthly and aggregated to quarters/years, while the
+cash bridge continues to show actual collections. The supporting audit includes
+invoices beside receipts. Billing assumptions are visible in the sidebar and
+matrix help. Tests compare both modes and their cash reconciliation.

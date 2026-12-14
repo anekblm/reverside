@@ -569,15 +569,26 @@
             <label style="font-size:11px;display:flex;flex-direction:column;gap:5px;">Other operating cash out / month
               <input id="cashOtherOpex" class="form-input" type="number" min="0" value="0" onchange="updateCashAssumptions()"><small class="workspace-field-help">Fixed monthly payments excluding COGS and the S&amp;M budget, so costs are not counted twice.</small>
             </label>
+            <label style="font-size:11px;display:flex;flex-direction:column;gap:5px;">Customer billing
+              <select id="cashBillingMode" class="form-input" onchange="updateCashAssumptions()">
+                <option value="monthly">Monthly billing</option><option value="annual_upfront">Annual upfront payment</option>
+              </select><small class="workspace-field-help" id="cashBillingNote">Billing changes collection timing. Revenue stays earned over the service period.</small>
+            </label>
+            <label id="cashOpeningRenewalField" hidden style="font-size:11px;display:flex;flex-direction:column;gap:5px;">Opening customers' renewals
+              <select id="cashOpeningRenewal" class="form-input" onchange="updateCashAssumptions()"><option value="spread">Spread evenly across the year</option><option value="0">Month 1 of each plan year</option><option value="1">Month 2 of each plan year</option><option value="2">Month 3 of each plan year</option><option value="3">Month 4 of each plan year</option><option value="4">Month 5 of each plan year</option><option value="5">Month 6 of each plan year</option><option value="6">Month 7 of each plan year</option><option value="7">Month 8 of each plan year</option><option value="8">Month 9 of each plan year</option><option value="9">Month 10 of each plan year</option><option value="10">Month 11 of each plan year</option><option value="11">Month 12 of each plan year</option></select>
+              <small class="workspace-field-help">For customers already present at plan start. New customers renew every 12 months from their own start month. Cash already received belongs in Opening cash.</small>
+            </label>
             <label style="font-size:11px;display:flex;flex-direction:column;gap:5px;">Collection delay
               <select id="cashCollectionLag" class="form-input" onchange="updateCashAssumptions()">
                 <option value="0">Same month</option><option value="1">1 month</option><option value="2">2 months</option><option value="3">3 months</option>
-              </select><small class="workspace-field-help">Months between earning revenue and collecting payment. Does not change recognized revenue.</small>
+              </select><small class="workspace-field-help">Months between invoice and payment, in either billing mode. Choose Same month for immediate upfront payment. Does not change recognized revenue.</small>
             </label>
           </div>
           <details class="workspace-info"><summary>How cash &amp; timing works</summary><div class="collapsible-inner">
             <p>Opening cash + customer collections − COGS − S&amp;M payments − other operating payments = closing cash.</p>
-            <p>Collections currently follow monthly recognized revenue plus the selected delay. Annual upfront billing and opening customer receivables are not modeled. A delay therefore leaves the first months without collections from the opening base too.</p>
+            <p>Monthly billing invoices earned revenue each month. Annual upfront payment invoices a full year at customer start and every 12 months after that. Collections follow those invoices plus Collection delay. Revenue continues to be earned monthly.</p>
+            <p>For annual billing, choose when opening customers renew. Renewals use active CARR at the start of the renewal month. No mid-term refunds or additional expansion invoices are modeled; changes affect the next renewal. First-month revenue phasing does not discount the annual invoice.</p>
+            <p>Opening receivables are excluded, so payments due from invoices before plan start are not included. Cash collected before the plan should be included in Opening cash.</p>
             <p>COGS are paid in the revenue month, using the gross margin assumption. Financing, tax and capex are excluded. Negative closing or minimum cash indicates a funding gap; it does not automatically change the growth plan.</p>
           </div></details>
           <div style="font-size:12px;font-weight:500;margin:1rem 0 0.5rem;">Quarterly S&amp;M cash allocation</div>
@@ -731,7 +742,7 @@
             A contract worth 12,000 per year represents 12,000 in CARR and earns 1,000 in revenue per full month. If service starts on 1 July, it earns 6,000 that calendar year, while closing CARR is 12,000, assuming no churn or expansion. Paying upfront would change cash timing, not the earned revenue.
           </p>
           <div style="font-size:12px;color:#666;margin-bottom:1.25rem;">
-            Adjust churn and expansion to model your growth scenario. Churn uses the selected period and expansion follows the same timing. New customer phasing applies to revenue in the acquisition month. Contribution shows gross profit less sales &amp; marketing. The separate cash bridge also includes your other operating payments and collection delay. Financing, tax, capex, annual upfront billing and opening receivables are excluded.
+            Adjust churn and expansion to model your growth scenario. Churn uses the selected period and expansion follows the same timing. New customer phasing applies to revenue in the acquisition month. Contribution shows gross profit less sales &amp; marketing. The separate cash bridge also includes your other operating payments and collection delay. Financing, tax, capex and opening receivables are excluded. Monthly or annual upfront billing changes collections only.
             <div style="margin-top:0.5rem;font-size:11px;color:#666;line-height:1.6;">
               Expansion is entered as an annual rate. For a monthly or quarterly churn period, the model converts it to an equivalent period rate and applies it to that period’s opening CARR.
             </div>
@@ -812,6 +823,6 @@
   </div>
 </div>
 
-<script type="module" src="./src/app.js?v=20261214-1"></script>
+<script type="module" src="./src/app.js?v=20261214-billing-1"></script>
 </body>
 </html>
