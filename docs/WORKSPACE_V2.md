@@ -42,9 +42,9 @@ retention reset (annual NRR 100%). It is no longer inferred from the hidden
 legacy Step 2 acquisition share or target; edits remain independent thereafter.
 
 The main area contains live summary values, the existing forecast matrix,
-read-only annual allocation outputs, cash results and conversion funnel.
-Annual allocation inputs use the original handlers and now render in the
-sidebar; the annual result table has no editable inputs.
+period S&M allocations, cash results and conversion funnel. Annual allocation
+inputs stay in the sidebar; the old standalone cost table is replaced by a
+collapsed annual staffing reference. The strategy summary is also collapsed.
 
 The layout preserves cohort, LTV/CAC and profile calculations. The billing
 extension below changes invoice scheduling and cash collections only.
@@ -110,3 +110,36 @@ immediate prepayment; longer terms intentionally delay the annual receipt too.
 cash bridge continues to show actual collections. The supporting audit includes
 invoices beside receipts. Billing assumptions are visible in the sidebar and
 matrix help. Tests compare both modes and their cash reconciliation.
+
+
+## S&M in the shared period matrix
+
+The primary S&M view now shares the forecast's visible year, quarter and month
+columns, including nested expansion and Months + years. Its independent collapse
+control preserves the scenario and remains accessible in the compact forecast.
+It shows new customers, share of the whole customer plan, annual CAC target,
+reference maximum acquisition budget, personnel, sales activities, marketing
+and the total S&M spend row. Cells retain the existing backgrounds and sizing.
+
+Each forecast stores an immutable copy of its effective annual category
+allocations. A period's category cost is period smPaid × category percentage /
+sum of active percentages. This matches the former annual amounts and cash
+payments, including non-100% allocation. Within each year, the category mix is
+constant and costs follow the quarterly S&M schedule, evenly within quarters.
+Displayed costs and expected fractional customer counts are rounded afterwards.
+Customer share uses period new customers / whole-plan new customers. CAC target
+repeats the annual strategy target. Max acquisition budget is period new
+customers × that year's Max CAC, preserving additive annual reference limits;
+it is not a spending guard when payments precede customer acquisition.
+
+The former separate annual cost grid is removed. Annual personnel budget and
+budget-equivalent AE capacity remain under collapsed Annual staffing · budget
+reference, with the salary assumption shown. It does not model actual hiring,
+ramp time, quotas or sales-cycle capacity. The conversion funnel remains a
+separate planning aid. Allocation warnings appear beside the sidebar inputs.
+Sidebar lock buttons now use the same per-year cell keys as redistribution,
+so locks are honored when other categories are disabled or enabled.
+
+No cohort, revenue, billing or cash engine formulas change. Tests compare all
+S&M period cells to the priced forecast, reconcile categories to spending,
+verify unchanged amounts under CARR display modes and check per-year locks.
