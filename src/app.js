@@ -1919,7 +1919,7 @@ import { renderCashPanel } from "./features/plan/cash-panel.js?v=20261214-billin
         return max===null?null:p.newCustomers*max;
       });
       for(const [key,title] of [['sales','Personnel costs'],['salesact','Sales & acquisition activities'],['mkt','Marketing & demand gen']])
-        smRow(key,title,p=>selectedStrategy?allocatedSM(model,p,key):null,{options:p=>({note:model.smAllocationByYear[p.year][key]+'% annual allocation'})});
+        smRow(key,title,p=>selectedStrategy?allocatedSM(model,p,key):null,{options:p=>({note:model.smAllocationByYear[p.year][key]+'% split'})});
       if(!selectedStrategy) html+='<div class="pl-matrix-note pl-sm-help">Choose an acquisition strategy to price the S&amp;M plan.</div>';
     }
     if(plMatrixExpanded||smExpanded){
