@@ -6,7 +6,7 @@
   <title>ReverSide · Workspace V2</title>
   <link rel="stylesheet" href="./src/ui/main.css">
 
-<link rel="stylesheet" href="./src/ui/workspace.css?v=20261214-1"></head>
+<link rel="stylesheet" href="./src/ui/workspace.css?v=20261216-sm-1"></head>
 <body>
 
 
@@ -521,7 +521,7 @@
         <div id="strategyWarning" style="display:none;margin-top:1rem;"></div>
       </div>
 
-      </div></details><details class="workspace-group" id="group-budget"><summary><span>Budget allocation</span><small>Annual sales and marketing spend</small></summary><div class="workspace-group-body"><p id="workspaceBudgetPrompt" class="workspace-helper">Choose a CAC strategy to edit the annual budget.</p><div id="workspaceBudgetControls" hidden></div><details class="workspace-info"><summary>💡 How to think about budget allocation</summary><div class="collapsible-inner" style="padding:1rem 1.25rem;">
+      </div></details><details class="workspace-group" id="group-budget"><summary><span>Budget allocation</span><small>Annual sales and marketing spend</small></summary><div class="workspace-group-body"><p id="workspaceBudgetPrompt" class="workspace-helper">Choose a CAC strategy to edit the annual budget.</p><p class="workspace-helper">Edit annual splits here. The S&amp;M matrix follows the same year, quarter and month columns as the forecast.</p><div id="allocationWarning" class="workspace-helper" role="status" style="display:none;color:#896221;"></div><div id="workspaceBudgetControls" hidden></div><details class="workspace-info"><summary>💡 How to think about budget allocation</summary><div class="collapsible-inner" style="padding:1rem 1.25rem;">
                 <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem;">
 
                   <div style="background:white;border:0.5px solid #e0e0e0;border-radius:6px;padding:0.75rem;">
@@ -736,7 +736,7 @@
 <input class="workspace-timeline-scroll" id="workspaceTimelineScroll" type="range" min="0" max="0" step="1" value="0" aria-label="Forecast horizontal position" aria-describedby="workspaceTimelineLabel" aria-controls="plTableScroll" oninput="onWorkspaceScroll('timeline')">
 </div>
 <div class="workspace-results" id="workspaceResults"><div class="card workspace-forecast" style="margin-top:0;" id="workspaceForecast">
-          <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;">CARR, revenue, contribution &amp; cash flow</div>
+          <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;">CARR, revenue, S&amp;M &amp; cash flow</div>
           <details class="workspace-forecast-help"><summary>CARR · Contracted Annual Recurring Revenue</summary><div><p id="plCarrDefinition" style="font-size:12px;color:#666;line-height:1.6;margin:0 0 0.75rem;">
             <strong>CARR = Contracted Annual Recurring Revenue</strong> — the annualized recurring value of active customer contracts.
             A contract worth 12,000 per year represents 12,000 in CARR and earns 1,000 in revenue per full month. If service starts on 1 July, it earns 6,000 that calendar year, while closing CARR is 12,000, assuming no churn or expansion. Paying upfront would change cash timing, not the earned revenue.
@@ -769,8 +769,8 @@
 
       <div id="budgetSummarySection" style="display:none;">
 
-        <div class="card">
-          <div class="card-title">Budget summary</div>
+        <details class="card workspace-output-card workspace-sm-reference" id="smStrategySummary">
+          <summary class="card-title">Acquisition strategy · summary</summary>
           <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;">
             <div class="metric-box">
               <div class="metric-label">Strategy</div>
@@ -790,19 +790,13 @@
             </div>
           </div>
           <div id="s3Payback" style="font-size:12px;color:#666;margin-top:0.75rem;"></div>
-        </div>
+        </details>
 
-        <!-- STEP 3: ANNUAL PLAN -->
-        <div class="card workspace-output-card">
-          <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;">Annual budget overview<span>Annual budget<span style="font-size:11px;font-weight:400;color:#999;">— adjust share % per year if needed</span></span>
-            </div>
-
-          <!-- How to think about this — collapsible -->
-          <div id="allocationWarning" style="display:none;margin-bottom:0.75rem;"></div>
-          <div style="overflow-x:auto;">
-            <div id="annualPlanTable"></div>
-          </div>
-        </div>
+        <details class="card workspace-output-card workspace-sm-reference" id="smCapacityReference">
+          <summary class="card-title">Annual staffing · budget reference</summary>
+          <p class="workspace-helper">The S&amp;M cost plan is in the matrix above, using its shared year, quarter and month columns. This annual reference estimates what the personnel budget could support.</p>
+          <div style="overflow-x:auto;"><div id="annualPlanTable"></div></div>
+        </details>
 
         <!-- MONTHLY CASH ENGINE -->
         <details class="card workspace-output-card workspace-cash-audit" id="monthlyCashCard">
@@ -823,6 +817,6 @@
   </div>
 </div>
 
-<script type="module" src="./src/app.js?v=20261214-billing-1"></script>
+<script type="module" src="./src/app.js?v=20261216-sm-1"></script>
 </body>
 </html>

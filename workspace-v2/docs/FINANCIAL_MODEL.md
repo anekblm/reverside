@@ -328,3 +328,27 @@ service phasing, validation, and period aggregation through a five-year horizon.
 UI integration tests check the selector, opening-renewal visibility, live cash
 rows, audit view and reversal to monthly billing. CARR, recognized revenue, CAC,
 customer solve and costs are compared across both billing modes.
+
+
+### Shared S&M period view
+
+The S&M budget and allocation section uses the same visible period list as
+CARR, revenue and cash. It reports expected new customers, their share of the
+whole customer plan, annual CAC target, Max CAC reference budget, category
+costs and total S&M spend. Within a year, each category uses the annual split
+and the same payment timing as smPaid. Category cost = smPaid × category
+allocation / sum of active allocations. Annual sums therefore match the priced
+forecast even if locked allocations leave the plan under- or over-allocated.
+
+CAC targets repeat the year's target and are not additive. Customer shares
+use the whole-plan expected customer total as denominator. The reference Max
+acquisition budget is period new customers × that year's Max CAC; it is not a
+period payment limit. Planned CAC in Unit Economics remains period S&M spend /
+period acquisitions. Cash/revenue/billing calculations are unchanged.
+
+Staffing capacity stays annual and separate: personnel budget divided by an
+illustrative full-year AE employer-cost assumption (scaled for partial years),
+shown as budget-equivalent AE capacity. Actual roles, recruiting, hiring dates,
+ramp, quota and pipeline lead time require a staffing/pipeline plan. No monthly
+headcount is inferred from this budget split. The conversion funnel remains
+separate from the period cost ledger.
