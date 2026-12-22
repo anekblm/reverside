@@ -1,7 +1,7 @@
 import { animals, animalForACV, targetDefaults, toEUR, currencyFormats, paybackBenchmarks, cacRatios, growthMultipliers, growthMaxMonths, budgetDefaults, funnels } from "./domain/saas-profiles.js";
 import { annualGrossProfitLtv, cohortLifetimeGrossProfit, cacLimits } from "./engine/unit-economics.js";
-import { forecastSaaS, churnPeriodRates, PLAN_GRANULARITIES, SIGNING_PATTERNS } from "./engine/cohort-budget.js";
-import { renderCashPanel } from "./features/plan/cash-panel.js";
+import { forecastSaaS, churnPeriodRates, PLAN_GRANULARITIES, SIGNING_PATTERNS } from "./engine/cohort-budget.js?v=20261214-billing-1";
+import { renderCashPanel } from "./features/plan/cash-panel.js?v=20261214-billing-1";
 
 
 
@@ -73,7 +73,7 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
     document.getElementById('headerAnimal').textContent = state.productName;
     document.getElementById('headerAnimalEmoji').textContent = animals[state.animal].emoji + ' ' + state.animal;
     updateStep2Display(!fromPlan);
-    switchStep(2);
+    goToStep3();
   }
 
   function updateStep2Display(resetChurn = true) {
@@ -431,17 +431,17 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
       }
 
       if (state.churn > 0.30 && state.animal !== 'Mice') {
-        msgs.push(`⚠️ <strong>Churn of ${churnPct}% is unusually high for ${state.animal}.</strong> At this rate, the average customer stays only ${(1/state.churn).toFixed(1)} years. 
+        msgs.push(`⚠️ <strong>Churn of ${churnPct}% is unusually high for ${state.animal}.</strong> At this rate, the average customer stays only ${(1/state.churn).toFixed(1)} years.
           Focus on retention before scaling acquisition — every lost customer increases the new customers needed to hit your target.`);
       }
 
       if (state.grossMargin < 0.60) {
-        msgs.push(`⚠️ <strong>Gross margin of ${Math.round(state.grossMargin*100)}% is below SaaS norms.</strong> Low margin compresses LTV and shrinks the budget you can justify spending on acquisition. 
+        msgs.push(`⚠️ <strong>Gross margin of ${Math.round(state.grossMargin*100)}% is below SaaS norms.</strong> Low margin compresses LTV and shrinks the budget you can justify spending on acquisition.
           SaaS benchmark is 70–80%. Consider infrastructure optimisation or pricing adjustments.`);
       }
 
       if (currentRecCAC > state.maxCAC * 0.9) {
-        msgs.push(`⚠️ <strong>Rec CAC is close to Max CAC</strong> — there is little room between your recommended spend and the absolute ceiling. 
+        msgs.push(`⚠️ <strong>Rec CAC is close to Max CAC</strong> — there is little room between your recommended spend and the absolute ceiling.
           Any inefficiency in acquisition will push you into loss-making territory per customer.`);
       }
 
@@ -613,6 +613,7 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
   // ── STEP 3 STATE ──────────────────────────────────────────────
   let yearSplit = [];
   let yearAllocs = {};
+  let quarterSMDrafts = {}; // Partial edits must not enter the forecast until the year totals 100%.
   let quarterSMShares = {}; // % of S&M cash out assigned to each quarter (independent of signing)
   let plChurn = null;     // P&L churn override (null = use state.churn)
   let plExpansion = null; // P&L expansion rate (null = same as churn → NRR 100%)
@@ -626,7 +627,7 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
   let plNewCustomerRetention = true;
   let plExistingPhase = 100;
   const plExpandedCohorts = new Set();
-  const plExpandedMetrics = new Set();
+  const plExpandedMetrics = new Set(['cash','sm']);
   let plCarrView = 'fullYear';
   let plMatrixExpanded = true;
   let plMonthsAndYears = false;
@@ -635,6 +636,85 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
   let selectedStrategy = null; // 'efficient' | 'growth' | 'custom'
   let customCAC = null;
   let planEconomics = [];
+  let workspaceEntered = false;
+  let workspaceSidebarOpen = true;
+
+  function setWorkspaceSidebar(open) {
+    workspaceSidebarOpen=open;
+    const shell=document.getElementById('planWorkspaceShell');
+    shell?.classList.toggle?.('sidebar-collapsed',!open);
+    const sidebar=document.getElementById('planWorkspaceSidebar');
+    if(sidebar) sidebar.inert=!open;
+    document.getElementById('workspaceSidebarToggle')?.setAttribute?.('aria-expanded',String(open));
+    if(!open) document.getElementById('workspaceSidebarToggle')?.focus?.({preventScroll:true});
+  }
+
+  function toggleWorkspaceSidebar() { setWorkspaceSidebar(!workspaceSidebarOpen); }
+
+  let workspaceScrollObserver=null;
+
+  function onWorkspaceScroll(origin) {
+    const forecast=document.getElementById('plTableScroll');
+    const timeline=document.getElementById('workspaceTimelineScroll');
+    if(!forecast||!timeline) return;
+    if(origin==='timeline') forecast.scrollLeft=Number(timeline.value);
+    else timeline.value=String(forecast.scrollLeft);
+  }
+
+  function refreshWorkspaceScroll() {
+    const forecast=document.getElementById('plTableScroll');
+    const timeline=document.getElementById('workspaceTimelineScroll');
+    const dock=document.getElementById('workspaceTimeline');
+    if(!forecast||!timeline||!dock) return;
+    if(window.ResizeObserver&&!workspaceScrollObserver) {
+      workspaceScrollObserver=new window.ResizeObserver(refreshWorkspaceScroll);
+      workspaceScrollObserver.observe(forecast);
+      workspaceScrollObserver.observe(document.getElementById('plTable'));
+    }
+    const range=forecast.scrollWidth-forecast.clientWidth;
+    if(!Number.isFinite(range)) return;
+    dock.hidden=range<1;
+    timeline.max=String(Math.max(0,range));
+    onWorkspaceScroll('forecast');
+  }
+
+  function updateWorkspaceSummary(model) {
+    const fmt=currencyFormats[state.currency];
+    const put=(id,value)=>{const el=document.getElementById(id);if(el) el.textContent=value;};
+    put('workspaceClosingCarr',fmt(model.summary.endingARR));
+    put('workspaceTargetNote','Target '+fmt(state.targetRevenue));
+    put('workspaceNewCustomers',model.summary.newCustomersNeeded.toLocaleString());
+    put('workspaceRevenue',fmt(model.summary.totalRecognizedRevenue));
+    put('workspaceSpend',selectedStrategy?fmt(model.summary.totalSM):'Choose CAC');
+    put('workspaceSpendNote',selectedStrategy?'Across '+state.timeframe+' months':'Set an acquisition strategy');
+    const editor=document.getElementById('workspaceBudgetControls');
+    if(editor) editor.hidden=!selectedStrategy;
+    const prompt=document.getElementById('workspaceBudgetPrompt');
+    if(prompt) prompt.hidden=Boolean(selectedStrategy);
+  }
+
+  function renderWorkspaceBudgetControls(cols,fmt) {
+    const el=document.getElementById('workspaceBudgetControls');
+    if(!el) return;
+    const opened=new Set([...(el.querySelectorAll?.('details[open]')??[])].map(n=>Number(n.dataset.year)));
+    if(!el.dataset.ready) opened.add(0);
+    const categories=[['sales','Personnel'],['salesact','Sales activities'],['mkt','Marketing']];
+    const toggles=categories.map(([key,title])=>'<label class="workspace-budget-toggle"><input type="checkbox" '+
+      (!yearAllocs['disabled_'+key]?'checked':'')+' onchange="toggleAllocRow(\''+key+'\',this.checked)">'+title+'</label>').join('');
+    el.innerHTML='<div class="workspace-budget-toggles">'+toggles+'</div>'+cols.map(col=>
+      '<details class="workspace-budget-year" data-year="'+col.y+'" '+(opened.has(col.y)?'open':'')+'><summary>Year '+(col.y+1)+
+      '<small>CAC '+fmt(col.yearCAC)+' · '+fmt(col.allocBudget)+'</small></summary>'+
+      '<label>New customer share (%)<input type="number" min="0" max="100" value="'+col.pct+'" onchange="onSplitChange('+col.y+',this.value)"></label>'+
+      categories.map(([key,title])=>{
+        const disabled=yearAllocs['disabled_'+key];
+        const locked=Boolean(yearAllocs['lock_'+key+'_'+col.y]);
+        return '<div class="workspace-budget-row"><label>'+title+' (%)<input type="number" min="0" max="100" '+(disabled?'disabled':'')+
+          ' value="'+(disabled?0:col.alloc[key]||0)+'" onchange="onAllocInput('+col.y+',\''+key+'\',this.value)"></label>'+
+          '<button type="button" aria-pressed="'+locked+'" aria-label="'+(locked?'Unlock':'Lock')+' '+title+' Year '+(col.y+1)+
+          '" onclick="toggleLock(\''+key+'_'+col.y+'\')">'+(locked?'Locked':'Lock')+'</button></div>';
+      }).join('')+'</details>').join('');
+    el.dataset.ready='true';
+  }
 
   function acquisitionEconomicsForPeriod(model,period) {
     const months=model.months.slice(period.startMonth-1,period.endMonth);
@@ -868,6 +948,7 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
     buildPL(years, fmt);
     populateStrategyCards();
     renderStrategyWarning();
+    updateWorkspaceSummary(window._latestMonthlyPlan);
     document.getElementById('budgetSummarySection').style.display=selectedStrategy?'block':'none';
     if (!selectedStrategy) return;
 
@@ -892,219 +973,50 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
     generateRecommendations();
   }
 
+  function allocatedSM(model,period,key) {
+    const allocation=model.smAllocationByYear[period.year];
+    const total=Object.values(allocation).reduce((sum,value)=>sum+value,0);
+    return total>0?period.smPaid*allocation[key]/total:0;
+  }
+
   function buildAnnualTable(model, fmt) {
-    const years=model.years.length;
-    const defs = budgetDefaults[state.animal] || budgetDefaults.Deer;
-    const el = document.getElementById('annualPlanTable');
-    const colW = Math.floor(70 / years);
-    const labelW = 30;
+    const cols=model.years.map((year,y)=>({
+      y,pct:yearSplit[y]||0,cust:model.annualCustomers[y],yearCAC:model.annualCAC[y],
+      allocBudget:model.annualCustomers[y]*model.annualCAC[y],alloc:model.smAllocationByYear[y],
+    }));
+    renderWorkspaceBudgetControls(cols,fmt);
+    const warning=document.getElementById('allocationWarning');
+    const messages=cols.flatMap(col=>{
+      const total=Object.values(col.alloc).reduce((sum,value)=>sum+value,0);
+      return Math.abs(total-100)>1?['Year '+(col.y+1)+': '+total+'% allocated against the CAC budget.']:[];
+    });
+    if(warning){warning.style.display=messages.length?'block':'none';warning.textContent=messages.join(' ');}
 
-    const cols = [];
-    let totCust = 0, totBudget = 0;
-    for (let y = 0; y < years; y++) {
-      const pct = yearSplit[y] || 0;
-      const cust = model.annualCustomers[y];
-      const yearCAC    = model.annualCAC[y];
-      const maxCAC     = planEconomics[y].maxCAC;
-      const maxBudget  = maxCAC===null?null:cust*maxCAC;
-      const allocBudget = cust * yearCAC;                          // actual budget for this year
-      const alloc = yearAllocs[y] || { sales: defs.sales, salesact: defs.salesact, mkt: defs.mkt };
-      const salesAmt = allocBudget * alloc.sales / 100;
-      const actAmt   = allocBudget * alloc.salesact / 100;
-      const mktAmt   = allocBudget * alloc.mkt / 100;
-      const fullSalary=(state.currency==='SEK'?1500000:150000)*model.years[y].monthsInPeriod/12;
-      let salesperText = '';
-      if (state.animal === 'Mice') { salesperText = 'No sales (PLG)'; }
-      else if (salesAmt <= 0) { salesperText = 'No budget'; }
-      else if (salesAmt < fullSalary * 0.3) { salesperText = 'Part-time (~' + fmt(salesAmt) + ')'; }
-      else if (salesAmt < fullSalary) { salesperText = Math.round(salesAmt / fullSalary * 100) + '% of 1 AE'; }
-      else { salesperText = Math.floor(salesAmt / fullSalary) + ' AE(s)'; }
-      totCust += cust;
-      totBudget = totBudget===null||maxBudget===null?null:totBudget+maxBudget;
-      cols.push({ y, pct, cust, yearCAC, budget: maxBudget, allocBudget, salesAmt, actAmt, mktAmt, salesperText, alloc });
-    }
-
-    const totalShare = yearSplit.reduce((a,b) => a+b, 0);
-    const shareOk = totalShare === 100;
-
-    let html = `<div style="display:grid;grid-template-columns:${labelW}% ${Array(years).fill(colW+'%').join(' ')} ${labelW-(years*colW-(100-labelW)>0?0:0)}%;gap:6px;min-width:400px;">`;
-
-    // Headers
-    html += `<div></div>`;
-    for (let y = 0; y < years; y++) html += `<div style="font-size:11px;font-weight:500;color:#333;text-align:center;padding:0.35rem;background:#f0f0f0;border-radius:6px;">Year ${y+1}</div>`;
-    html += `<div style="font-size:11px;font-weight:500;color:#333;text-align:center;padding:0.35rem;background:#f0f0f0;border-radius:6px;">Total</div>`;
-
-    // Customers row
-    html += `<div style="font-size:11px;color:#666;font-weight:500;display:flex;align-items:center;">New customers</div>`;
-    for (let y = 0; y < years; y++) html += `<div style="background:#fafafa;border:0.5px solid #e0e0e0;border-radius:6px;padding:0.45rem;text-align:center;font-size:12px;font-weight:500;color:#333;">${cols[y].cust.toLocaleString()}</div>`;
-    const shareColor = shareOk ? '#333' : '#E24B4A';
-    html += `<div style="background:#fafafa;border:0.5px solid #e0e0e0;border-radius:6px;padding:0.45rem;text-align:center;font-size:12px;font-weight:600;color:#333;">${totCust.toLocaleString()} <div style="font-size:10px;color:${shareColor};">${totalShare}% of ${state.newCustomersNeeded}${shareOk?'':' ⚠'}</div></div>`;
-
-    // Share row
-    html += `<div style="font-size:11px;color:#666;font-weight:500;display:flex;align-items:center;">Share %</div>`;
-    for (let y = 0; y < years; y++) {
-      html += `<div style="background:#E6F1FB;border:0.5px solid #b5d4f4;border-radius:6px;padding:0.35rem 0.45rem;text-align:center;">
-        <input type="number" min="0" max="100" value="${cols[y].pct}" style="width:2.5rem;border:none;background:transparent;font-size:12px;font-weight:500;color:#185FA5;text-align:center;outline:none;" onchange="onSplitChange(${y},this.value)"><span style="font-size:11px;color:#185FA5;">%</span>
-      </div>`;
-    }
-    html += `<div style="background:#fafafa;border:0.5px solid #e0e0e0;border-radius:6px;padding:0.45rem;text-align:center;font-size:12px;font-weight:600;color:${shareColor};">${totalShare}%${shareOk?'':' ⚠'}</div>`;
-
-    // Annual targets use the same closing economics as the PLAN matrix.
-    html += `<div style="font-size:11px;color:#666;display:flex;align-items:center;">CAC target</div>`;
-    for(const col of cols) html+=`<div style="background:white;border:0.5px solid #e0e0e0;border-radius:6px;padding:0.45rem;text-align:center;font-size:12px;">${fmt(col.yearCAC)}</div>`;
-    html+=`<div style="background:white;border:0.5px solid #e0e0e0;border-radius:6px;padding:0.45rem;text-align:center;font-size:12px;">${totCust>0?fmt(cols.reduce((sum,col)=>sum+col.allocBudget,0)/totCust):'—'}</div>`;
-
-    // Budget row — shows each year's Max CAC × customers.
-    html += `<div style="font-size:11px;color:#666;font-weight:500;display:flex;align-items:center;">Max budget <span style="font-size:9px;color:#bbb;margin-left:4px;">(max CAC)</span></div>`;
-    for (let y = 0; y < years; y++) html += `<div style="background:white;border:0.5px solid #e0e0e0;border-radius:6px;padding:0.45rem;text-align:center;font-size:12px;font-weight:500;color:#333;">${cols[y].budget===null?'—':fmt(cols[y].budget)}</div>`;
-    html += `<div style="background:white;border:0.5px solid #e0e0e0;border-radius:6px;padding:0.45rem;text-align:center;font-size:12px;font-weight:600;color:#333;">${totBudget===null?'—':fmt(totBudget)}</div>`;
-
-    // Divider
-    html += `<div style="grid-column:1/-1;border-top:0.5px solid #e0e0e0;margin:2px 0;"></div>`;
-
-    // Allocation rows: toggle (per row) + number input + lock (per cell)
-    const allocRows = [
-      { key: 'salesAmt',  allocKey: 'sales',    label: 'Personnel costs',                desc: 'AE, SDR, SE + recruiting' },
-      { key: 'actAmt',    allocKey: 'salesact',  label: 'Sales & acquisition activities', desc: 'Travel, demos, PoC, tools' },
-      { key: 'mktAmt',    allocKey: 'mkt',       label: 'Marketing & demand gen',         desc: 'Ads, content, SEO, automation' }
-    ];
-
-    for (const row of allocRows) {
-      const isActive = !yearAllocs['disabled_' + row.allocKey];
-      html += `<div style="font-size:11px;color:${isActive?'#333':'#bbb'};font-weight:500;display:flex;flex-direction:column;justify-content:center;gap:2px;">
-        <div style="display:flex;align-items:center;gap:5px;">
-          <input type="checkbox" ${isActive?'checked':''} onchange="toggleAllocRow('${row.allocKey}', this.checked)" style="cursor:pointer;">
-          <span>${row.label}</span>
-        </div>
-        <span style="font-size:9px;color:#bbb;font-weight:400;padding-left:18px;">${row.desc}</span>
-      </div>`;
-
-      for (let y = 0; y < years; y++) {
-        const allocPct = isActive ? (cols[y].alloc[row.allocKey] || 0) : 0;
-        const cellKey = row.allocKey + '_' + y;
-        const isLocked = !!yearAllocs['lock_' + cellKey];
-        html += `<div style="background:${isActive?'#fafafa':'#f5f5f5'};border:0.5px solid #e0e0e0;border-radius:6px;padding:0.45rem;text-align:center;opacity:${isActive?1:0.4};">
-          <div style="font-size:11px;font-weight:500;color:#555;margin-bottom:3px;">${isActive ? fmt(cols[y][row.key]) : '—'}</div>
-          <div style="display:flex;align-items:center;justify-content:center;gap:4px;">
-            <input type="number" min="0" max="100" value="${allocPct}" ${isActive?'':'disabled'}
-              style="width:3rem;padding:2px 4px;border:0.5px solid ${isLocked?'#378ADD':'#ddd'};border-radius:4px;font-size:12px;font-weight:500;color:${isLocked?'#185FA5':'#555'};text-align:center;background:${isLocked?'#E6F1FB':'white'};"
-              oninput="onAllocInput(${y}, '${row.allocKey}', this.value)">
-            <span style="font-size:11px;color:#999;">%</span>
-            <button onclick="toggleLock('${cellKey}')" title="${isLocked?'Unlock year':'Lock year'}"
-              style="width:22px;height:22px;border:1.5px solid ${isLocked?'#378ADD':'#ddd'};border-radius:4px;background:${isLocked?'#378ADD':'white'};color:${isLocked?'white':'#bbb'};font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;flex-shrink:0;font-weight:500;">
-              ${isLocked?'🔒':'○'}
-            </button>
-          </div>
-        </div>`;
-      }
-
-      const total = isActive ? cols.reduce((s,c) => s + c[row.key], 0) : 0;
-      html += `<div style="background:#fafafa;border:0.5px solid #e0e0e0;border-radius:6px;padding:0.45rem;text-align:center;font-size:11px;font-weight:500;color:${isActive?'#555':'#bbb'};">${isActive ? fmt(total) : '—'}</div>`;
-    }
-
-    // Total budgeted cost row — shows actual allocated amount, diff vs original budget
-    html += `<div style="grid-column:1/-1;border-top:0.5px solid #e0e0e0;margin:2px 0;"></div>`;
-    html += `<div style="font-size:11px;color:#333;font-weight:600;display:flex;flex-direction:column;justify-content:center;gap:2px;"><span>S&M spend</span><span style="font-size:9px;color:#999;font-weight:400;">= P&L row below</span></div>`;
-    let grandTotal = 0;
-    let grandOriginal = 0;
-    for (let y = 0; y < years; y++) {
-      const colAllocBudget = cols[y].allocBudget;
-      const colTotal = model.annualSM[y];
-      grandTotal += colTotal;       // actual allocated
-      grandOriginal += colAllocBudget; // original budget
-      const diff = colTotal - colAllocBudget; // positive = over, negative = under
-      const isOver  = diff > 1;
-      const isUnder = diff < -1;
-      const diffText = isOver
-        ? `<div style="font-size:9px;color:#E24B4A;">(${fmt(diff)} over)</div>`
-        : isUnder
-          ? `<div style="font-size:9px;color:#BA7517;">(${fmt(Math.abs(diff))} left)</div>`
-          : '';
-      const borderStyle = isOver ? 'border:1.5px solid #E24B4A;' : 'border:0.5px solid #e0e0e0;';
-      html += `<div style="background:white;${borderStyle}border-radius:6px;padding:0.45rem;text-align:center;">
-        <div style="font-size:12px;font-weight:600;color:${isOver?'#E24B4A':'#333'};">${fmt(colTotal)}</div>
-        ${diffText}
-      </div>`;
-    }
-    const grandDiff = grandTotal - grandOriginal;
-    const grandOver  = grandDiff > 1;
-    const grandUnder = grandDiff < -1;
-    const grandDiffText = grandOver
-      ? `<div style="font-size:9px;color:#E24B4A;">(${fmt(grandDiff)} over)</div>`
-      : grandUnder
-        ? `<div style="font-size:9px;color:#BA7517;">(${fmt(Math.abs(grandDiff))} left)</div>`
-        : '';
-    html += `<div style="background:white;border:${grandOver?'1.5px solid #E24B4A':'0.5px solid #e0e0e0'};border-radius:6px;padding:0.45rem;text-align:center;">
-      <div style="font-size:12px;font-weight:700;color:${grandOver?'#E24B4A':'#185FA5'};">${fmt(grandTotal)}</div>
-      ${grandDiffText}
-    </div>`;
-
-    // Soft status per year — never blocking
-    let statusHtml = '';
-    for (let y = 0; y < years; y++) {
-      const allKeys = ['sales','salesact','mkt'];
-      const activeKeys = allKeys.filter(k => !yearAllocs['disabled_' + k]);
-      const total = activeKeys.reduce((s,k) => s + (cols[y].alloc[k]||0), 0);
-      const diff = 100 - total;
-      if (Math.abs(diff) > 1) {
-        statusHtml += `<span style="margin-right:12px;">Year ${y+1}: <strong style="color:${diff>0?'#BA7517':'#E24B4A'};">${diff>0?diff+'% unallocated':Math.abs(diff)+'% over'}</strong></span>`;
-      }
-    }
-    const warnEl = document.getElementById('allocationWarning');
-    if (warnEl) {
-      warnEl.style.display = statusHtml ? 'block' : 'none';
-      warnEl.innerHTML = statusHtml ? `<div style="font-size:11px;color:#666;padding:0.4rem 0;">${statusHtml}</div>` : '';
-    }
-
-    // Divider
-    html += `<div style="grid-column:1/-1;border-top:0.5px solid #e0e0e0;margin:2px 0;"></div>`;
-
-    // Sales capacity
-    html += `<div style="font-size:11px;color:#666;font-weight:500;display:flex;align-items:center;">Sales capacity</div>`;
-    for (let y = 0; y < years; y++) {
-      const t = cols[y].salesperText;
-      const c = t.includes('Part-time') ? '#BA7517' : t.includes('No') ? '#999' : '#333';
-      html += `<div style="background:white;border:0.5px solid #e0e0e0;border-radius:6px;padding:0.45rem;text-align:center;font-size:10px;font-weight:500;color:${c};">${t}</div>`;
-    }
-    html += `<div></div>`;
-
-    html += '</div>';
-    el.innerHTML = html;
+    // Annual staffing is a budget reference, not a hiring/ramp/quotas model.
+    const salary=state.currency==='SEK'?1500000:150000;
+    const count=new Intl.NumberFormat(undefined,{maximumFractionDigits:2});
+    const cell=value=>'<div class="sm-reference-value">'+value+'</div>';
+    let html='<div class="sm-capacity-grid" style="grid-template-columns:170px repeat('+cols.length+',minmax(150px,1fr));">'+
+      '<div></div>'+cols.map(col=>cell('Year '+(col.y+1))).join('');
+    html+='<div>Personnel budget</div>'+model.years.map(year=>cell(fmt(allocatedSM(model,year,'sales')))).join('');
+    html+='<div>Budget-equivalent AE capacity</div>'+model.years.map(year=>{
+      const budget=allocatedSM(model,year,'sales');
+      const cost=salary*year.monthsInPeriod/12;
+      return cell(state.animal==='Mice'?'PLG profile':count.format(budget/cost)+' AE equivalents');
+    }).join('')+'</div>';
+    html+='<p class="workspace-helper">Illustrative employer cost: '+fmt(salary)+' per AE per full year, scaled for a partial year. '+
+      'Personnel includes other roles and recruiting too. This is a budget equivalent, not a staffing plan: hiring dates, ramp time, quota and sales-cycle capacity are not modeled.</p>';
+    document.getElementById('annualPlanTable').innerHTML=html;
   }
 
   // Initialize P&L sliders from state when entering step 3
   function initPLSliders() {
     const churnPct = Math.round((state.churn ?? 0.25) * 100);
 
-    // Derive default expansion from Step 2's share of revenue from new customers
-    // Back-calculate: existing base × NRR^years must reach (1 - newCustPct%) of target
-    // So NRR = (target × existingShare / revenue)^(1/years)
-    // expansion = NRR - GRR
-    // state.newCustomersPercent is stored as 0-1 decimal
-    const newCustFrac = (state.newCustomersPercent !== undefined) ? state.newCustomersPercent : 0.5;
+    // Start from a neutral annual retention scenario. Expansion remains an
+    // independent assumption once the user edits the scenario.
     const churn_ = state.churn ?? 0.25;
-    const grr_ = Math.max(0.001, 1 - churn_);
-    const years_ = Math.max(1, Math.round(state.timeframe / 12));
-
-    let expPct;
-    if (newCustFrac >= 1.0) {
-      // 100% new customers → expansion just compensates churn (NRR = 100%)
-      expPct = churnPct;
-    } else if (newCustFrac <= 0) {
-      // 0% new customers → back-calculate expansion needed to hit target
-      const nrrNeeded = state.revenue > 0
-        ? Math.pow(state.targetRevenue / state.revenue, 1 / years_)
-        : 1;
-      expPct = Math.min(80, Math.round(Math.max(0, nrrNeeded - grr_) * 100));
-    } else {
-      // Mixed — existing must cover (1 - newCustFrac) of target
-      const existingShare = 1 - newCustFrac;
-      const targetFromExisting = state.targetRevenue * existingShare;
-      const nrrNeeded = state.revenue > 0
-        ? Math.pow(targetFromExisting / state.revenue, 1 / years_)
-        : 1;
-      expPct = Math.min(80, Math.round(Math.max(0, nrrNeeded - grr_) * 100));
-    }
+    const expPct = churnPct;
 
     const slC = document.getElementById('plChurnSlider');
     const slE = document.getElementById('plExpansionSlider');
@@ -1269,7 +1181,7 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
         const freed = yearAllocs[y][allocKey] || 0;
         yearAllocs[y][allocKey] = 0;
         // Find other active, unlocked keys to redistribute to
-        const targets = allKeys.filter(k => k !== allocKey && !yearAllocs['disabled_' + k] && !yearAllocs['lock_' + k]);
+        const targets = allKeys.filter(k => k !== allocKey && !yearAllocs['disabled_' + k] && !yearAllocs['lock_' + k + '_' + y]);
         if (targets.length > 0) {
           const share = Math.floor(freed / targets.length);
           const rem = freed - share * targets.length;
@@ -1284,7 +1196,7 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
         const restore = defs[allocKey];
         yearAllocs[y][allocKey] = restore;
         // Reduce from unlocked active rows proportionally
-        const targets = allKeys.filter(k => k !== allocKey && !yearAllocs['disabled_' + k] && !yearAllocs['lock_' + k]);
+        const targets = allKeys.filter(k => k !== allocKey && !yearAllocs['disabled_' + k] && !yearAllocs['lock_' + k + '_' + y]);
         const totalOthers = targets.reduce((s,k) => s + (yearAllocs[y][k] || 0), 0);
         if (totalOthers > 0) {
           targets.forEach(k => {
@@ -1535,22 +1447,29 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
       quarterSMShares[year] = Array.from({ length: active }, (_, q) =>
         base + (q === active - 1 ? 100 - active * base : 0));
     }
+    if(quarterSMDrafts[year]?.length!==active) delete quarterSMDrafts[year];
     return quarterSMShares[year];
   }
 
   function updateCashAssumptions() { updateStep3Display(); }
 
   function updateQuarterSM(year, quarter, value) {
-    quarterSharesForYear(year)[quarter] = Number(value);
-    const shares = quarterSharesForYear(year);
+    const committed=quarterSharesForYear(year);
+    if(!Number.isInteger(quarter)||quarter<0||quarter>=committed.length) return;
+    const shares=quarterSMDrafts[year]??(quarterSMDrafts[year]=[...committed]);
+    shares[quarter]=Number(value);
     const total = shares.reduce((a, b) => a + b, 0);
     const warning = document.getElementById('cashQuarterWarning');
-    const valid = shares.every(n => Number.isFinite(n) && n >= 0) && Math.abs(total - 100) < 0.000001;
+    const valid = shares.every(n => Number.isFinite(n) && n >= 0 && n <= 100) && Math.abs(total - 100) < 0.000001;
     if (warning) {
       warning.style.display = valid ? 'none' : 'block';
       warning.textContent = valid ? '' : 'Year ' + (year+1) + ': quarterly S&M shares must total 100% (currently ' + total + '%). Adjust another quarter to continue.';
     }
-    if (valid) updateStep3Display();
+    if(valid) {
+      quarterSMShares[year]=[...shares];
+      delete quarterSMDrafts[year];
+      updateStep3Display();
+    }
   }
 
   function renderMonthlyCashControls(model, fmt) {
@@ -1558,7 +1477,8 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
     const cashPanel = document.getElementById('cashFlowPanel');
     if (!control || !cashPanel) return;
     control.innerHTML = model.years.map((year, y) => {
-      const shares = quarterSharesForYear(y);
+      const committed=quarterSharesForYear(y);
+      const shares=quarterSMDrafts[y]??committed;
       return '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0;">'
         + '<strong style="font-size:11px;">Year ' + (y + 1) + ' · S&M ' + fmt(model.annualSM[y]) + '</strong>'
         + shares.map((pct, q) => '<label style="font-size:11px;">Q' + (q+1)
@@ -1566,6 +1486,10 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
           + '" onchange="updateQuarterSM(' + y + ',' + q + ',this.value)" style="width:58px;padding:5px;border:1px solid #ddd;border-radius:5px;">%</label>').join('')
         + '</div>';
     }).join('');
+    const openingRenewals=document.getElementById('cashOpeningRenewalField');
+    if(openingRenewals) openingRenewals.hidden=model.billingMode!=='annual_upfront';
+    const billingNote=document.getElementById('cashBillingNote');
+    if(billingNote) billingNote.textContent=model.assumptions.collections;
     cashPanel.innerHTML = renderCashPanel(model, fmt);
   }
 
@@ -1576,11 +1500,13 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
     const churnRate   = plChurn ?? state.churn;
     const expRate     = plExpansion ?? churnRate;
     const defs = budgetDefaults[state.animal] || budgetDefaults.Deer;
-    const smBudgetPercentByYear = Array.from({ length: years }, (_, y) => {
-      const alloc = yearAllocs[y] || defs;
-      return ['sales', 'salesact', 'mkt'].reduce((total, key) =>
-        total + (yearAllocs['disabled_' + key] ? 0 : (alloc[key] || 0)), 0);
+    const smAllocationByYear=Array.from({length:years},(_,y)=>{
+      const allocation=yearAllocs[y]||defs;
+      return Object.fromEntries(['sales','salesact','mkt'].map(key=>
+        [key,yearAllocs['disabled_'+key]?0:allocation[key]||0]));
     });
+    const smBudgetPercentByYear=smAllocationByYear.map(allocation=>
+      Object.values(allocation).reduce((sum,value)=>sum+value,0));
     const inputs = {
       months: state.timeframe,
       openingARR: state.revenue, openingCustomers: state.customers,
@@ -1598,6 +1524,9 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
       openingCash: Number(document.getElementById('cashOpening')?.value || 0),
       otherOpexMonthly: Number(document.getElementById('cashOtherOpex')?.value || 0),
       collectionLagMonths: Number(document.getElementById('cashCollectionLag')?.value || 0),
+      billingMode:document.getElementById('cashBillingMode')?.value||'monthly',
+      openingRenewalMonth:['spread','',undefined].includes(document.getElementById('cashOpeningRenewal')?.value)
+        ? null:Number(document.getElementById('cashOpeningRenewal').value),
     };
     // CARR and customer cohorts do not depend on acquisition cost. Derive CAC
     // limits from that forecast, then price the same plan before rendering cash.
@@ -1607,6 +1536,7 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
     if(selectedStrategy) model=forecastSaaS({...inputs,
       cacByYear:model.years.map((_,y)=>getCACForYear(y,years))});
     model.acquisitionEconomicsByYear=planEconomics;
+    model.smAllocationByYear=smAllocationByYear;
     window._latestMonthlyPlan = model;
     state.newCustomersNeeded = model.summary.newCustomersNeeded;
     renderPL(model, fmt);
@@ -1820,6 +1750,13 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
       });
     };
 
+    const beginSection=(area,title)=>{
+      html+='<div class="pl-matrix-section pl-matrix-section-'+area+'">';
+      if(title) html+='<div class="pl-section-source">'+title+'</div>';
+    };
+    const endSection=()=>{html+='</div>';};
+
+    beginSection('forecast','1 · Sales forecast');
     totalRow('Opening CARR','startARR');
     if(!plMatrixExpanded){
       cohortARRRow('New CARR','acquired','NewARR',{noteKey:'NewCustomers',indent:false});
@@ -1914,6 +1851,8 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
     const cacForPeriod=period=>selectedStrategy&&period.newCustomers>0
       ? period.smPaid/period.newCustomers : null;
 
+    endSection();
+    beginSection('costs','2 · Sales & marketing costs');
     if(metricsHeading('unit','Unit Economics')){
       html+='<div class="pl-matrix-note" style="grid-column:1/-1;font-size:10px;color:#999;">'+
         'LTV uses entry ACV and cohort churn, without future expansion. Recommended CAC also follows the profile payback guideline.'+
@@ -1948,21 +1887,46 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
     }
 
     if(plMatrixExpanded){
-      html += divider();
-
-      html += label('Gross profit', true);
-      for (let y = 0; y < years; y++) html += yearGPcells(y);
-
-      html += label('S&M spend <span style="font-size:9px;font-weight:400;color:#999;">← from annual plan</span>', true);
-      if (!selectedStrategy) {
-        for (let y = 0; y < years; y++) {
-          html += eachPeriod(y,(_,kind)=>periodCell('select strategy ↓',kind,{color:'#bbb'}));
-        }
-      } else {
-        for (let y = 0; y < years; y++) html += yearQuarterCells(y, 'smPaid', -1, false, '#E24B4A');
-      }
-
-      html += divider();
+      html+=divider()+label('Gross profit',true);
+      for(let y=0;y<years;y++) html+=yearGPcells(y);
+    }
+    const smExpanded=metricsHeading('sm','S&M budget & allocation');
+    const smRow=(key,title,calculate,{format=money,options=()=>({})}={})=>{
+      html+='<div class="pl-sm-row" data-sm-row="'+key+'">'+label(title,true);
+      for(let y=0;y<years;y++) html+=eachPeriod(y,(period,kind)=>{
+        const value=calculate(period);
+        return periodCell(value===null?'—':format(value),kind,value===null?{color:'#bbb'}:options(period));
+      });
+      html+='</div>';
+    };
+    if(smExpanded){
+      html+='<div class="pl-matrix-note pl-sm-help">Budget inputs are in the sidebar under Budget allocation. '+
+        'Costs follow the quarterly S&amp;M payment schedule, evenly within each quarter. '+
+        'The annual category split applies to every month and quarter in that year. '+
+        'Costs and expected customer counts aggregate before display rounding; CAC targets and allocation percentages do not sum. '+
+        '<details><summary>Targets, limits and timing</summary>'+
+        'CAC target is the selected year’s acquisition cost target, repeated in its period columns. '+
+        'Max acquisition budget is period signings × that year’s Max CAC. It is a reference limit, not a cash spending guard; payments may precede signings. '+
+        'Planned CAC in Unit Economics is actual period S&amp;M spend / period signings and can differ from the target. '+
+        'Category notes show the annual allocation as a percentage of the CAC budget. Actual amounts reconcile to S&amp;M spend, including under/over-allocation. '+
+        'Share of plan uses actual expected customer counts across the full horizon; counts can be fractional.</details></div>';
+      const count=new Intl.NumberFormat(undefined,{maximumFractionDigits:1});
+      smRow('newCustomers','New customers signed',p=>p.newCustomers,{format:n=>count.format(n)});
+      smRow('customerShare',"Share of plan's new customers",p=>model.summary.newCustomersNeeded>0?p.newCustomers/model.summary.newCustomersNeeded:null,{format:n=>percent.format(n)});
+      smRow('cacTarget','CAC target',p=>selectedStrategy?model.annualCAC[p.year]:null);
+      smRow('maxBudget','Max acquisition budget',p=>{
+        const max=model.acquisitionEconomicsByYear[p.year].maxCAC;
+        return max===null?null:p.newCustomers*max;
+      });
+      for(const [key,title] of [['sales','Personnel costs'],['salesact','Sales & acquisition activities'],['mkt','Marketing & demand gen']])
+        smRow(key,title,p=>selectedStrategy?allocatedSM(model,p,key):null,{options:p=>({note:model.smAllocationByYear[p.year][key]+'% split'})});
+      if(!selectedStrategy) html+='<div class="pl-matrix-note pl-sm-help">Choose an acquisition strategy to price the S&amp;M plan.</div>';
+    }
+    if(plMatrixExpanded||smExpanded){
+      smRow('smPaid','S&M spend',p=>selectedStrategy?(-p.smPaid||0):null,{options:()=>({bold:true,color:'#C34242'})});
+    }
+    if(plMatrixExpanded){
+      html+=divider();
 
       html += label('Contribution (GP − S&M)', false, true);
       if (!selectedStrategy) {
@@ -1990,6 +1954,47 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
       </div>`;
     }
 
+    endSection();
+    beginSection('cash','3 · Cash planning');
+    if(metricsHeading('cash','Cash flow')) {
+      html+='<div class="pl-matrix-note pl-cash-intro">'+
+        'From Cash &amp; payment timing in the sidebar. Opening cash + collections − payments = closing cash. '+
+        'Flows sum across months; opening and closing balances are measured at period boundaries. '+
+        'Cash values are actual period amounts in both CARR display modes.'+
+        '<span class="pl-cash-billing" style="display:block;font-weight:600;">Billing: '+(model.billingMode==='annual_upfront'?'Annual upfront':'Monthly')+'</span>'+
+        '<details class="pl-cash-help"><summary>How cash &amp; timing works</summary>'+
+        model.assumptions.collections+' '+
+        (model.billingMode==='annual_upfront'?model.assumptions.openingRenewals+' '+model.assumptions.annualBilling+' ':'')+
+        'COGS = recognized revenue × (1 − gross margin), paid in the same month. '+
+        'S&amp;M uses the annual budget and quarterly payment allocation; each quarter is spread evenly over its months. '+
+        'Other operating payments repeat each month. Opening cash is entered once and carried forward. '+
+        'Opening receivables, financing, tax and capex are excluded. Payments collected before the plan belong in Opening cash. '+
+        'Collection delay affects cash only; it does not move recognized revenue.</details></div>';
+      if(!selectedStrategy) html+='<div class="pl-matrix-note pl-cash-warning">S&amp;M payments are zero until you choose an acquisition strategy.</div>';
+      if(model.months.every(m=>m.otherOpexPaid===0)) html+='<div class="pl-matrix-note pl-cash-warning">Other operating payments are zero. Add fixed costs for a complete operating cash view.</div>';
+      if(model.months[0].cashCollected===0&&Number(document.getElementById('cashCollectionLag')?.value)>0)
+        html+='<div class="pl-matrix-note pl-cash-warning">Opening receivables are not included: payments due from invoices issued before the plan are not collected.</div>';
+      const cashRow=(name,key,{sign=1,bold=false,minimum=false}={})=>{
+        html+='<div class="pl-cash-row" data-cash-row="'+key+'">'+label(name,false,bold);
+        for(let y=0;y<years;y++) html+=eachPeriod(y,(period,kind)=>{
+          const value=minimum?Math.min(period.startCash,...model.months.slice(period.startMonth-1,period.endMonth).map(m=>m.endCash)):period[key]*sign;
+          return periodCell(value===0?0:value,kind,{bold,color:value<0?'#C34242':bold?'#2F6B51':'#555'});
+        });
+        html+='</div>';
+      };
+      cashRow('Opening cash','startCash');
+      cashRow('Customer collections','cashCollected');
+      cashRow('− Delivery costs (COGS)','cogsPaid',{sign:-1});
+      cashRow('− S&M cash payments','smPaid',{sign:-1});
+      cashRow('− Other operating payments','otherOpexPaid',{sign:-1});
+      cashRow('Net operating cash flow','opCF',{bold:true});
+      cashRow('Closing cash','endCash',{bold:true});
+      cashRow('Lowest cash in period','minimumCash',{minimum:true});
+      html+='<div class="pl-matrix-note pl-cash-footer">Peak additional liquidity required across the plan: <strong>'+fmt(Math.round(model.summary.additionalLiquidityRequired))+'</strong>. '+
+        'Based on the lowest monthly cash balance, before financing. Minimum cash is not summed across periods.</div>';
+    }
+    endSection();
+    beginSection('costs','2 · Sales & marketing costs · Efficiency');
     if(metricsHeading('efficiency','S&M Efficiency')){
       html+='<div class="pl-matrix-note" style="grid-column:1/-1;font-size:10px;color:#999;">'+
         'Magic Number = change in annualized CARR × gross margin ÷ S&M spend in the column. '+
@@ -2019,6 +2024,7 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
       }
     }
 
+    endSection();
     html+='</div>';
 
     if(plMatrixExpanded){
@@ -2037,6 +2043,7 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
     }
 
     el.innerHTML = html;
+    refreshWorkspaceScroll();
   }
 
 
@@ -2065,6 +2072,11 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
     // Step 3 gets full desktop width, steps 1-2 stay narrow
     const container = document.querySelector('.container');
     if (container) container.style.maxWidth = step === 3 ? '1400px' : '900px';
+    document.body?.classList.toggle('workspace-mode',step===3);
+    if(step===3&&!workspaceEntered){
+      workspaceEntered=true;
+      setWorkspaceSidebar(!window.matchMedia?.('(max-width: 900px)')?.matches);
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -2121,7 +2133,7 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
   }
 
   function togglePlMetrics(key) {
-    if(!['unit','efficiency'].includes(key)) return;
+    if(!['unit','cash','sm','efficiency'].includes(key)) return;
     if(plExpandedMetrics.has(key)) plExpandedMetrics.delete(key);
     else plExpandedMetrics.add(key);
     renderPL(window._latestMonthlyPlan,currencyFormats[state.currency]);
@@ -2139,6 +2151,8 @@ import { renderCashPanel } from "./features/plan/cash-panel.js";
 // Transitional bridge for inline HTML event handlers. Step-by-step, handlers will
 // move to addEventListener inside the corresponding feature module.
 Object.assign(window, {
+  toggleWorkspaceSidebar,
+  onWorkspaceScroll,
   updateCurrency,
   onStageChange,
   goToStep2,
@@ -2172,4 +2186,9 @@ Object.assign(window, {
   setPlCarrView,
   updateCashAssumptions,
   updateQuarterSM
+});
+
+window.addEventListener?.('keydown',event=>{
+  if(event.key==='Escape'&&workspaceSidebarOpen&&document.getElementById('step3')?.classList.contains('active'))
+    setWorkspaceSidebar(false);
 });

@@ -65,6 +65,78 @@ const setTarget=({app,node},amount)=>{
 };
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-6*Math.max(1,Math.abs(a),Math.abs(b)),a+' != '+b);
 
+test('workspace sidebar visibility preserves the forecast and editable scenario',()=>{
+  const {app,node,win}=createApp(24);
+  app.selectStrategy('efficient');
+  app.togglePlQtr(0);
+  const plan=win._latestMonthlyPlan;
+  const matrix=node('plTable').innerHTML;
+  app.toggleWorkspaceSidebar();
+  assert.equal(node('planWorkspaceSidebar').inert,true);
+  assert.equal(win._latestMonthlyPlan,plan);
+  assert.equal(node('plTable').innerHTML,matrix);
+  app.toggleWorkspaceSidebar();
+  assert.equal(node('planWorkspaceSidebar').inert,false);
+  assert.equal(node('workspaceClosingCarr').textContent,currencyFormats.SEK(plan.summary.endingARR));
+});
+
+test('expansion starts equal to churn and stays independent of target changes',()=>{
+  const ctx=createApp(36);
+  const {app,node,win}=ctx;
+  assert.equal(node('plExpansionSlider').value,node('plChurnSlider').value);
+  close(win._latestMonthlyPlan.years[0].originalEndARR,500000);
+  setTarget(ctx,3000000);
+  assert.equal(node('plExpansionSlider').value,25);
+  node('plChurnSlider').value='40';
+  app.onPLSlider();
+  assert.equal(node('plExpansionSlider').value,25);
+  node('plExpansionSlider').value='10';
+  app.onPLSlider();
+  app.resetPL();
+  assert.equal(node('plExpansionSlider').value,node('plChurnSlider').value);
+  close(win._latestMonthlyPlan.years[0].originalEndARR,500000);
+});
+
+test('the pinned timeline follows forecast overflow and synchronizes both scroll directions',()=>{
+  const {app,node,win}=createApp(36);
+  const forecast=node('plTableScroll'),timeline=node('workspaceTimelineScroll');
+  forecast.clientWidth=700;
+  forecast.scrollWidth=1900;
+  forecast.scrollLeft=240;
+  timeline.value='0';
+  const plan=win._latestMonthlyPlan;
+  app.togglePlQtr(0);
+  assert.equal(node('workspaceTimeline').hidden,false);
+  assert.equal(timeline.max,'1200');
+  assert.equal(timeline.value,'240');
+  timeline.value='950';
+  app.onWorkspaceScroll('timeline');
+  assert.equal(forecast.scrollLeft,950);
+  forecast.scrollLeft=100;
+  app.onWorkspaceScroll('forecast');
+  assert.equal(timeline.value,'100');
+  forecast.scrollWidth=700;
+  forecast.scrollLeft=0;
+  app.togglePlQtr(0);
+  assert.equal(node('workspaceTimeline').hidden,true);
+  assert.equal(timeline.value,'0');
+  assert.equal(win._latestMonthlyPlan,plan);
+});
+
+test('workspace budget editing uses the same allocations as its read-only annual overview',()=>{
+  const {app,node,win}=createApp(24);
+  assert.equal(node('workspaceBudgetControls').hidden,true);
+  app.selectStrategy('efficient');
+  assert.equal(node('workspaceBudgetControls').hidden,false);
+  assert.match(node('workspaceBudgetControls').innerHTML,/onAllocInput\(0,'sales'/);
+  assert.doesNotMatch(node('annualPlanTable').innerHTML,/<input|<button/);
+  app.onAllocInput(0,'sales','60');
+  const year=win._latestMonthlyPlan.years[0];
+  close(year.smPaid,win._latestMonthlyPlan.annualSM[0]);
+  assert.equal(node('workspaceSpend').textContent,currencyFormats.SEK(win._latestMonthlyPlan.summary.totalSM));
+  assert.match(node('workspaceBudgetControls').innerHTML,/value="60"/);
+});
+
 test('36 months starts with 3 year columns; Y2 Q3 expands only Jul–Sep, then collapses',()=>{
   const {app,node}=createApp(36);
   assert.equal(width(node),4);
@@ -158,7 +230,7 @@ test('efficient CAC follows forecast unit economics and reprices spend when chur
   assert.notEqual(node('stratEffCAC').textContent,illustrative);
   assert.ok(year.annualCAC[0]>5500&&year.annualCAC[0]<5700);
   close(year.summary.totalSM,year.summary.newCustomersNeeded*year.annualCAC[0]);
-  assert.match(node('annualPlanTable').innerHTML,/>CAC target<\/div>/);
+  assert.equal(smCells(node,'cacTarget')[0],currencyFormats.SEK(year.annualCAC[0]));
   assert.ok(node('plTable').innerHTML.split('>Recommended CAC</div>')[1].includes('>'+node('stratEffCAC').textContent+'</div>'));
   app.onChurnPeriodChange('month');
   const month=win._latestMonthlyPlan;
@@ -203,10 +275,7 @@ test('automatic annual CAC targets share acquisition economics across horizons, 
       assert.equal(node(strategy==='efficient'?'stratEffCAC':'stratGrowCAC').textContent,
         currencyFormats.SEK(model.annualCAC[0]));
       assert.equal(node('s3TotalBudget').textContent,currencyFormats.SEK(model.summary.totalSM));
-      const annualTable=node('annualPlanTable').innerHTML;
-      const maxBudget=annualTable.split('(max CAC)</span></div>')[1];
-      assert.ok(maxBudget);
-      assert.match(maxBudget,new RegExp('>'+currencyFormats.SEK(model.years[0].newCustomers*model.acquisitionEconomicsByYear[0].maxCAC)+'</div>'));
+      assert.equal(smCells(node,'maxBudget')[0],currencyFormats.SEK(model.years[0].newCustomers*model.acquisitionEconomicsByYear[0].maxCAC));
     }
   }
 });
@@ -222,7 +291,8 @@ test('zero churn requests explicit custom CAC and custom warnings update from fo
   assert.equal(node('stratGrowCAC').textContent,'—');
   assert.equal(node('budgetSummarySection').style.display,'none');
   assert.match(node('strategyWarning').innerHTML,/Enter a custom CAC/);
-  assert.match(node('plTable').innerHTML,/select strategy/);
+  assert.match(node('plTable').innerHTML,/Choose an acquisition strategy/);
+  assert.ok(smCells(node,'smPaid').every(value=>value==='—'));
   app.selectStrategy('growth');
   assert.equal(node('budgetSummarySection').style.display,'none');
   app.onCustomCACChange('5000');
@@ -232,7 +302,8 @@ test('zero churn requests explicit custom CAC and custom warnings update from fo
   close(win._latestMonthlyPlan.summary.totalSM,0);
   app.onCustomCACChange('');
   assert.equal(node('budgetSummarySection').style.display,'none');
-  assert.match(node('plTable').innerHTML,/select strategy/);
+  assert.match(node('plTable').innerHTML,/Choose an acquisition strategy/);
+  assert.ok(smCells(node,'smPaid').every(value=>value==='—'));
   app.onCustomCACChange('5000');
   node('plChurnSlider').value='25';
   app.onPLSlider();
@@ -308,8 +379,7 @@ test('annual S&M, cash and the funnel use the same customer plan',()=>{
   assert.equal(win._latestMonthlyPlan.summary.newCustomersNeeded,1);
   close(win._latestMonthlyPlan.summary.totalSM,3);
   assert.equal(node('s3TotalBudget').textContent,'3 kr');
-  const spending=node('annualPlanTable').innerHTML.split('>S&M spend</span>')[1];
-  assert.match(spending,/3 kr<\/div>/);
+  assert.equal(smCells(node,'smPaid')[0],currencyFormats.SEK(-3));
   assert.match(node('cashFlowPanel').innerHTML,/Forecast closing ARR <strong>510,000 kr<\/strong> ·\s*Target <strong>505,000 kr/);
   assert.match(node('waterfallContent').innerHTML,/>1 new<\/div>/);
   assert.equal(node('benchLTV').textContent,currencyFormats.SEK(annualGrossProfitLtv(1200/0.088,0.8,0.25)));
@@ -415,7 +485,7 @@ test('matrix totals view preserves open columns and cohort details when reopened
   assert.equal(width(node),9);
   assert.deepEqual([...compact.matchAll(/>(Opening CARR|New CARR|Closing CARR|NRR|Recognized Revenue)<\/div>/g)]
     .map(match=>match[1]),['Opening CARR','New CARR','Closing CARR','NRR','Recognized Revenue']);
-  assert.equal((compact.match(/class="pl-matrix-value"/g)??[]).length,5*(width(node)-1));
+  assert.equal((compact.match(/class="pl-matrix-value"/g)??[]).length,(5+8+8)*(width(node)-1));
   assert.doesNotMatch(compact,/EXISTING CUSTOMERS|Revenue · Existing|Gross profit|>LTV<\/div>/);
   assert.match(compact,/Unit Economics/);
   assert.match(compact,/S&amp;M Efficiency|S&M Efficiency/);
@@ -441,7 +511,7 @@ test('metric sections open independently in totals view and persist through peri
   assert.match(html(),/>Magic Number<\/div>/);
   app.togglePlMonthsAndYears();
   assert.equal(width(node),27);
-  assert.equal((html().match(/class="pl-matrix-value"/g)??[]).length,17*26);
+  assert.equal((html().match(/class="pl-matrix-value"/g)??[]).length,(17+8+8)*26);
   assert.equal(win._latestMonthlyPlan,plan);
   setTarget({app,node},3000000);
   assert.match(html(),/id="plMetricsToggleunit" aria-expanded="true"/);
@@ -793,4 +863,202 @@ test('Step 3 changes update the opening ACV, profile and horizon without clearin
   app.onPlanInputsChange();
   assert.equal(win._latestMonthlyPlan,plan);
   assert.match(node('planInputsError').textContent,/valid opening values/);
+});
+
+
+const cashCells=(node,key)=>{
+  const html=node('plTable').innerHTML;
+  const marker='data-cash-row="'+key+'">';
+  const tail=html.split(marker)[1];
+  assert.ok(tail,'Missing cash row '+key);
+  return [...tail.matchAll(/class="pl-matrix-value"[^>]*>([^<]+)/g)]
+    .slice(0,width(node)-1).map(match=>match[1]);
+};
+
+test('cash rows follow the same visible year, quarter and month ledger without CARR scaling',()=>{
+  const {app,node,win}=createApp(24);
+  app.onCustomCACChange('1000');
+  app.selectStrategy('custom');
+  const revenue=win._latestMonthlyPlan.months.map(m=>m.recognizedRevenue);
+  node('cashOpening').value='42000';
+  node('cashOtherOpex').value='1500';
+  node('cashCollectionLag').value='1';
+  app.updateCashAssumptions();
+  [50,10,20,20].forEach((value,q)=>app.updateQuarterSM(0,q,value));
+  const model=win._latestMonthlyPlan;
+  assert.deepEqual(model.months.map(m=>m.recognizedRevenue),revenue);
+  close(model.years[1].startCash,model.years[0].endCash);
+  const check=periods=>{
+    const sign={cogsPaid:-1,smPaid:-1,otherOpexPaid:-1};
+    for(const key of ['startCash','cashCollected','cogsPaid','smPaid','otherOpexPaid','opCF','endCash'])
+      assert.deepEqual(cashCells(node,key),periods.map(p=>currencyFormats.SEK(Math.round(p[key]*(sign[key]??1)||0))),key);
+    assert.deepEqual(cashCells(node,'minimumCash'),periods.map(p=>currencyFormats.SEK(Math.round(
+      Math.min(p.startCash,...model.months.slice(p.startMonth-1,p.endMonth).map(m=>m.endCash))))));
+    for(const p of periods) close(p.startCash+p.cashCollected-p.cogsPaid-p.smPaid-p.otherOpexPaid,p.endCash);
+  };
+  check(model.years);
+  app.togglePlQtr(0);
+  check([...model.quarters.slice(0,4),...model.years]);
+  app.togglePlMonth(0,0);
+  check([...model.monthlyBridge.slice(0,3),...model.quarters.slice(0,4),...model.years]);
+  app.togglePlMonthsAndYears();
+  check(model.years.flatMap(y=>[...model.monthlyBridge.slice(y.startMonth-1,y.endMonth),y]));
+  const cash=cashCells(node,'endCash');
+  app.setPlCarrView('period');
+  assert.deepEqual(cashCells(node,'endCash'),cash,'CARR display mode must not scale actual cash amounts');
+  assert.equal(win._latestMonthlyPlan,model);
+});
+
+test('cash minimum reveals a monthly funding gap even when year-end cash is positive',()=>{
+  const {app,node,win}=createApp(12);
+  node('cashOtherOpex').value='0';
+  node('cashCollectionLag').value='1';
+  app.updateCashAssumptions();
+  const model=win._latestMonthlyPlan;
+  assert.ok(model.years[0].endCash>0);
+  assert.ok(model.summary.minimumCash<0);
+  assert.equal(cashCells(node,'minimumCash')[0],currencyFormats.SEK(Math.round(model.summary.minimumCash)));
+  assert.ok(node('plTable').innerHTML.indexOf('Cash flow')>node('plTable').innerHTML.indexOf('S&M spend'));
+  assert.match(node('plTable').innerHTML,/S&amp;M payments are zero/);
+  const cashBlock=node('plTable').innerHTML.split('data-cash-row="startCash">')[1].split('pl-cash-footer')[0];
+  assert.ok([...cashBlock.matchAll(/class="pl-matrix-value" style="background:([^;]+)/g)].every(m=>m[1]==='white'));
+  app.togglePlMetrics('cash');
+  assert.doesNotMatch(node('plTable').innerHTML,/data-cash-row=/);
+  node('cashOpening').value='100000';
+  app.updateCashAssumptions();
+  assert.match(node('plTable').innerHTML,/id="plMetricsTogglecash" aria-expanded="false"/);
+  app.togglePlMetrics('cash');
+  assert.equal(cashCells(node,'startCash')[0],currencyFormats.SEK(100000));
+});
+
+test('incomplete quarterly payment edits stay outside the forecast until they total 100 percent',()=>{
+  const {app,node,win}=createApp(12);
+  app.selectStrategy('efficient');
+  const old=win._latestMonthlyPlan;
+  app.updateQuarterSM(0,0,'40');
+  assert.equal(win._latestMonthlyPlan,old);
+  assert.match(node('cashQuarterWarning').textContent,/115%/);
+  node('cashOpening').value='100000';
+  assert.doesNotThrow(()=>app.updateCashAssumptions());
+  close(win._latestMonthlyPlan.quarters[0].smPaid,old.annualSM[0]*.25);
+  app.updateQuarterSM(0,1,'10');
+  close(win._latestMonthlyPlan.quarters[0].smPaid,old.annualSM[0]*.40);
+  close(win._latestMonthlyPlan.quarters[1].smPaid,old.annualSM[0]*.10);
+  close(win._latestMonthlyPlan.summary.totalSM,old.summary.totalSM);
+  assert.equal(node('cashQuarterWarning').textContent,'');
+});
+
+
+test('billing choice feeds the integrated cash bridge and audit without changing forecast, CAC or costs',()=>{
+  const {app,node,win}=createApp(24);
+  app.selectStrategy('efficient');
+  const monthly=win._latestMonthlyPlan;
+  const rec=node('stratEffCAC').textContent;
+  const spend=node('workspaceSpend').textContent;
+  const recognized=node('workspaceRevenue').textContent;
+  node('cashBillingMode').value='annual_upfront';
+  app.updateCashAssumptions();
+  const annual=win._latestMonthlyPlan;
+  assert.equal(annual.billingMode,'annual_upfront');
+  assert.equal(node('cashOpeningRenewalField').hidden,false);
+  assert.equal(node('stratEffCAC').textContent,rec);
+  assert.equal(node('workspaceSpend').textContent,spend);
+  assert.equal(node('workspaceRevenue').textContent,recognized);
+  assert.deepEqual(annual.months.map(m=>m.recognizedRevenue),monthly.months.map(m=>m.recognizedRevenue));
+  assert.deepEqual(annual.months.map(m=>m.endARR),monthly.months.map(m=>m.endARR));
+  assert.notDeepEqual(annual.months.map(m=>m.cashCollected),monthly.months.map(m=>m.cashCollected));
+  assert.deepEqual(cashCells(node,'cashCollected'),annual.years.map(p=>currencyFormats.SEK(Math.round(p.cashCollected))));
+  assert.match(node('plTable').innerHTML,/Billing: Annual upfront/);
+  assert.match(node('cashFlowPanel').innerHTML,/Billing: Annual upfront/);
+  assert.match(node('cashBillingNote').textContent,/12 months/);
+  node('cashOpeningRenewal').value='6';
+  app.updateCashAssumptions();
+  const july=win._latestMonthlyPlan;
+  assert.equal(july.openingRenewalMonth,6);
+  assert.notDeepEqual(july.months.map(m=>m.cashCollected),annual.months.map(m=>m.cashCollected));
+  node('cashBillingMode').value='monthly';
+  app.updateCashAssumptions();
+  assert.equal(node('cashOpeningRenewalField').hidden,true);
+  assert.deepEqual(win._latestMonthlyPlan.months.map(m=>m.cashCollected),monthly.months.map(m=>m.cashCollected));
+  assert.equal(node('workspaceRevenue').textContent,recognized);
+});
+
+
+function smCells(node,key){
+  const tail=node('plTable').innerHTML.split('data-sm-row="'+key+'">')[1];
+  assert.ok(tail,'Missing S&M row '+key);
+  return [...tail.matchAll(/class="pl-matrix-value"[^>]*>([^<]+)/g)].slice(0,width(node)-1).map(m=>m[1]);
+}
+
+test('S&M categories reconcile to period spending across annual, quarterly and monthly views',()=>{
+  const {app,node,win}=createApp(24);
+  app.selectStrategy('efficient');
+  app.onAllocInput(0,'sales','60');
+  app.onAllocInput(1,'mkt','50');
+  [50,10,20,20].forEach((value,q)=>app.updateQuarterSM(0,q,value));
+  const model=win._latestMonthlyPlan;
+  const money=n=>currencyFormats.SEK(Math.round(n));
+  const number=new Intl.NumberFormat(undefined,{maximumFractionDigits:1});
+  const percent=new Intl.NumberFormat(undefined,{style:'percent',maximumFractionDigits:2});
+  const check=periods=>{
+    const sums=periods.map(()=>0);
+    for(const key of ['sales','salesact','mkt']){
+      const values=periods.map((p,i)=>{
+        const alloc=model.smAllocationByYear[p.year];
+        const total=Object.values(alloc).reduce((a,b)=>a+b,0);
+        const value=total>0?p.smPaid*alloc[key]/total:0;
+        sums[i]+=value; return money(value);
+      });
+      assert.deepEqual(smCells(node,key),values,key);
+    }
+    sums.forEach((value,i)=>close(value,periods[i].smPaid));
+    assert.deepEqual(smCells(node,'smPaid'),periods.map(p=>money(-p.smPaid||0)));
+    assert.deepEqual(smCells(node,'newCustomers'),periods.map(p=>number.format(p.newCustomers)));
+    assert.deepEqual(smCells(node,'customerShare'),periods.map(p=>percent.format(p.newCustomers/model.summary.newCustomersNeeded)));
+    assert.deepEqual(smCells(node,'cacTarget'),periods.map(p=>money(model.annualCAC[p.year])));
+    assert.deepEqual(smCells(node,'maxBudget'),periods.map(p=>money(p.newCustomers*model.acquisitionEconomicsByYear[p.year].maxCAC)));
+  };
+  check(model.years);
+  app.togglePlQtr(0);
+  check([...model.quarters.slice(0,4),...model.years]);
+  app.togglePlMonth(0,0);
+  check([...model.monthlyBridge.slice(0,3),...model.quarters.slice(0,4),...model.years]);
+  app.togglePlMonthsAndYears();
+  check(model.years.flatMap(y=>[...model.monthlyBridge.slice(y.startMonth-1,y.endMonth),y]));
+  const spend=smCells(node,'smPaid');
+  app.setPlCarrView('period');
+  assert.deepEqual(smCells(node,'smPaid'),spend);
+  assert.equal(win._latestMonthlyPlan,model);
+});
+
+test('S&M collapse preserves the plan and the staffing reference stays annual',()=>{
+  const {app,node,win}=createApp(6);
+  app.selectStrategy('efficient');
+  const model=win._latestMonthlyPlan;
+  assert.match(node('annualPlanTable').innerHTML,/Budget-equivalent AE capacity/);
+  assert.doesNotMatch(node('annualPlanTable').innerHTML,/CAC target|Marketing|S&M spend/);
+  assert.match(node('annualPlanTable').innerHTML,/1,500,000 kr per AE per full year/);
+  app.togglePlMetrics('sm');
+  assert.doesNotMatch(node('plTable').innerHTML,/data-sm-row="sales"/);
+  assert.equal(smCells(node,'smPaid')[0],currencyFormats.SEK(-model.summary.totalSM));
+  app.togglePlMatrix();
+  assert.doesNotMatch(node('plTable').innerHTML,/data-sm-row=/);
+  app.togglePlMetrics('sm');
+  assert.match(node('plTable').innerHTML,/data-sm-row="sales"/);
+  assert.equal(win._latestMonthlyPlan,model);
+});
+
+test('per-year allocation locks are reflected in sidebar controls and respected during row redistribution',()=>{
+  const {app,node,win}=createApp(24);
+  app.selectStrategy('efficient');
+  app.toggleLock('mkt_0');
+  assert.match(node('workspaceBudgetControls').innerHTML,/onclick="toggleLock\('mkt_0'\)"/);
+  const before=win._latestMonthlyPlan.smAllocationByYear[0].mkt;
+  app.toggleAllocRow('sales',false);
+  const model=win._latestMonthlyPlan;
+  assert.equal(model.smAllocationByYear[0].mkt,before);
+  assert.equal(model.smAllocationByYear[0].sales,0);
+  close(Object.values(model.smAllocationByYear[0]).reduce((a,b)=>a+b,0),100);
+  assert.ok(model.smAllocationByYear[1].mkt>before,'Unlocked Year 2 is independently redistributed');
+  assert.equal(smCells(node,'sales')[0],currencyFormats.SEK(0));
 });
